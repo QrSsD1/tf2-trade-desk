@@ -1,0 +1,24 @@
+{
+  "aliases": {
+    "Schädelspaltende Kopfschmerzen": [
+      "Splitting Headache"
+    ]
+  },
+  "effects": [
+    {
+      "id": 13,
+      "name": "Burning Flames",
+      "de": "Brennende Flammen"
+    },
+    {
+      "id": 295,
+      "name": "Sapped",
+      "de": "Sabotiert"
+    },
+    {
+      "id": 296,
+      "name": "Sapped",
+      "de": "Sabotiert"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+# Local sessions, keys, settings and personal data
+.market-browser/
+.claude/
+.codex/
+.env
+.env.*
+!.env.example
+.streamlit/*
+!.streamlit/config.toml
+keys.dat
+*.key
+*.pem
+*.p12
+*.pfx
+*credentials*.json
+*cookies*.json
+*storage_state*.json
+# Generated game data / downloaded Valve assets (not part of source release)
+data/tf2_german.json
+.cache/
+# Environments, generated files and local exports
+.venv*/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+outputs/
+*.log
+*.dump
+*.dmp
+*.zip
+*.bak
+*.tmp
+*.sqlite*
+.DS_Store
+Thumbs.db

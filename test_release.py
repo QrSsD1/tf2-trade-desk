@@ -1,0 +1,54 @@
+import testenv  # noqa: F401 (isolate keys before importing app code)
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tools.prepare_release import manifest_paths, scan
+from local_game_data import load_translations
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_secret_values_are_blocked_without_disclosing_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.txt"
+            secret = "ghp_" + "Z" * 36
+            path.write_text("value=" + secret, encoding="utf-8")
+            findings = scan([("sample.txt", path)], [secret])
+            self.assertTrue(any(f[2] == "provider-token" for f in findings))
+            self.assertTrue(any(f[2] == "locally-stored-secret" for f in findings))
+            self.assertNotIn(secret, repr(findings))
+
+    def test_private_paths_and_path_escape_cannot_enter_release(self):
+        for forbidden in ("../outside.py", ".market-browser/Cookies", ".env", "keys.dat",
+                          ".venv/pyvenv.cfg", "data/tf2_german.json"):
+            with self.subTest(path=forbidden), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "release-files.json").write_text(json.dumps([forbidden]), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    manifest_paths(root)
+
+    def test_local_game_tokens_preserve_aliases_and_effect_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            resource = root / "tf/resource"
+            resource.mkdir(parents=True)
+            for language, text in (
+                ("english", '"Hat_Test" "The Example Hat"\n"Attrib_Particle295" "Sapped"'),
+                ("german", '"Hat_Test" "Beispielhut"\n"Attrib_Particle295" "Sabotiert"'),
+            ):
+                (resource / f"tf_{language}.txt").write_text(text, encoding="utf-16")
+            with patch("local_game_data.game_directories", return_value=[root]):
+                data = load_translations()
+            self.assertEqual(data["aliases"]["Beispielhut"], ["Example Hat"])
+            self.assertEqual(data["effects"], [{"id": 295, "name": "Sapped", "de": "Sabotiert"}])
+
+    @patch("market.get")
+    def test_missing_game_uses_public_english_effects(self, get):
+        get.return_value.json.return_value = {"data": [{"id": 295, "name": "Sapped"}]}
+        with patch("local_game_data.game_directories", return_value=[]):
+            data = load_translations()
+        self.assertEqual(data["aliases"], {})
+        self.assertEqual(data["effects"][0]["id"], 295)
+        get.assert_called_once_with("https://sku.pricedb.io/api/effect/list")

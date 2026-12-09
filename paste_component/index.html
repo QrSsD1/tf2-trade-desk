@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f4efe5;font:15px/1.45 system-ui,sans-serif}
+#zone{border:1.5px dashed #737a65;border-radius:10px;background:#252921;text-align:center;padding:11px 9px}
+#zone:focus-visible,#zone.over{outline:2px solid #f4a871;outline-offset:-3px;background:#30352b}
+.glyph{display:block;color:#f4a871;font:700 25px/1.15 system-ui}.title{font-weight:680;display:block;margin:4px 0}
+#status{font-size:12px;color:#c0c6b8;min-height:18px;margin:6px 0 0}
+.actions{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+button{color:#f3eee3;background:#32372e;border:1px solid #626957;border-radius:6px;padding:7px 12px;font:600 13px system-ui;cursor:pointer}
+#choose{color:#28231f;background:#f4ad80;border-color:#f4ad80}button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid white;outline-offset:2px}
+</style></head><body>
+<div id="zone" tabindex="0" role="group" aria-label="Screenshot ablegen oder mit Strg und V einfügen">
+ <span class="glyph" aria-hidden="true">⇧</span><span class="title">Screenshot hier ablegen</span>
+ <div class="actions"><button id="choose">Datei auswählen</button><button id="paste">Bild einfügen</button></div>
+ <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+ <p id="status" role="status">PNG, JPG, WebP · bis 15 MB</p>
+</div>
+<script>
+const zone=document.querySelector('#zone'), statusLine=document.querySelector('#status'), file=document.querySelector('#file');
+const send=(type,extra={})=>parent.postMessage({isStreamlitMessage:true,type,...extra},'*');
+const resize=()=>send('streamlit:setFrameHeight',{height:document.body.scrollHeight+2});
+function submit(blob){
+ if(!blob || !['image/png','image/jpeg','image/webp'].includes(blob.type)){statusLine.textContent='Wähle ein PNG-, JPG- oder WebP-Bild.';return}
+ if(blob.size>15*1024*1024){statusLine.textContent='Das Bild ist zu groß. Maximal 15 MB.';return}
+ const reader=new FileReader();reader.onload=()=>{send('streamlit:setComponentValue',{value:reader.result});statusLine.textContent='Bild übernommen.'};
+ reader.onerror=()=>statusLine.textContent='Datei konnte nicht gelesen werden.';reader.readAsDataURL(blob)
+}
+document.querySelector('#choose').onclick=()=>file.click();
+file.onchange=()=>{submit(file.files[0]);file.value=''};
+document.addEventListener('paste',e=>{for(const i of e.clipboardData.items){if(i.type.startsWith('image/')){e.preventDefault();submit(i.getAsFile());return}}statusLine.textContent='Die Zwischenablage enthält kein Bild.'});
+document.querySelector('#paste').onclick=async()=>{try{for(const i of await navigator.clipboard.read()){const t=i.types.find(t=>t.startsWith('image/'));if(t){submit(await i.getType(t));return}}statusLine.textContent='Kein Bild in der Zwischenablage.'}catch{zone.focus();statusLine.textContent='Drücke jetzt Strg + V (Mac: ⌘ + V).'}};
+document.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('over')});
+zone.ondragleave=()=>zone.classList.remove('over');
+document.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('over');submit(e.dataTransfer.files[0])});
+window.addEventListener('message',e=>{if(e.source===parent&&e.data.type==='streamlit:render')resize()});
+new ResizeObserver(resize).observe(zone);
+send('streamlit:componentReady',{apiVersion:1});resize()
+</script></body></html>
