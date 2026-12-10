@@ -27,6 +27,11 @@ class InventoryItem:
     notes: tuple[str,...]=()
     reason: str=""
     tradable: bool=True
+    # what Steam shows for the item: image hash, name colour, type line and description lines (text, colour)
+    icon: str=""
+    color: str=""
+    kind: str=""
+    lines: tuple=()
 
 
 @dataclass(frozen=True)
@@ -197,6 +202,32 @@ def load_inventory_pages(steamid,browser=None,progress=None,api_key=""):
     raise MarketError("Zu viele Inventarseiten. Es wird kein unvollständiges Inventar als vollständig angezeigt.")
 
 
+_HEX=re.compile(r"[0-9A-Fa-f]{6}")
+_ICON=re.compile(r"[A-Za-z0-9_\-]{10,400}")
+
+
+def visuals(desc):
+    """Image hash, name colour, type and description lines of a Steam description, cleaned for display.
+
+    The hash and the colours only pass when they have the expected characters, so nothing else can
+    end up in an image address or a style. The lines are plain text.
+    """
+    if not isinstance(desc,dict):return "","","",()
+    icon=str(desc.get("icon_url") or "")
+    icon=icon if _ICON.fullmatch(icon) else ""
+    color=str(desc.get("name_color") or "")
+    color=color.upper() if _HEX.fullmatch(color) else ""
+    lines=[]
+    for row in desc.get("descriptions",[]) or []:
+        if not isinstance(row,dict):continue
+        text=BeautifulSoup(str(row.get("value","")),"html.parser").get_text(" ",strip=True)
+        if not text:continue
+        tint=str(row.get("color") or "")
+        lines.append((text[:200],tint.upper() if _HEX.fullmatch(tint) else ""))
+        if len(lines)>=30:break
+    return icon,color,str(desc.get("type") or "")[:120],tuple(lines)
+
+
 def text_lines(desc):
     return [BeautifulSoup(str(row.get("value","")),"html.parser").get_text(" ",strip=True)
             for row in desc.get("descriptions",[]) if row.get("value")]
@@ -288,14 +319,20 @@ def parse_inventory(steamid,assets,descriptions,records=(),progress=None):
         quantity=int(asset.get("amount",1))
         total+=quantity
         desc=descriptions.get((str(asset.get("classid")),str(asset.get("instanceid","0"))))
+        blocked=False
         if desc is None:
             name="Unbekanntes Item"
             sku=None
             notes=()
             reason="Steam-Beschreibung fehlt; Handelsstatus nicht bestätigt"
         elif desc.get("tradable") not in (1,True) or asset.get("tradable",1) not in (1,True):
+            # Not tradable: counted, and listed with its name so the whole inventory can be seen.
             nontradable+=quantity
-            continue
+            blocked=True
+            name=desc.get('market_hash_name') or desc.get('name') or 'Unbekanntes Item'
+            sku=None
+            notes=()
+            reason="Nicht handelbar"
         else:
             key=(str(desc.get('classid')),str(desc.get('instanceid','0')))
             if key not in resolved:
@@ -316,9 +353,11 @@ def parse_inventory(steamid,assets,descriptions,records=(),progress=None):
                 resolved[key]=(name,sku,notes,reason)
             name,sku,notes,reason=resolved[key]
         group=(sku or name,notes,reason)
-        if group not in groups:groups[group]={'name':name,'sku':sku,'notes':notes,'reason':reason,'ids':[],'quantity':0,'tradable':desc is not None}
+        if group not in groups:groups[group]={'name':name,'sku':sku,'notes':notes,'reason':reason,'ids':[],'quantity':0,'tradable':desc is not None and not blocked,
+                                   'visual':visuals(desc)}
         groups[group]['ids'].append(str(asset.get('assetid')))
         groups[group]['quantity']+=quantity
         if progress:progress(index,len(assets))
-    items=tuple(InventoryItem(g['name'],g['sku'],tuple(g['ids']),g['quantity'],g['notes'],g['reason'],g['tradable']) for g in groups.values())
+    items=tuple(InventoryItem(g['name'],g['sku'],tuple(g['ids']),g['quantity'],g['notes'],g['reason'],g['tradable'],*g['visual'])
+                for g in groups.values())
     return Inventory(steamid,items,nontradable,total)

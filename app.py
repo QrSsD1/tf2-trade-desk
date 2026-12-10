@@ -21,12 +21,15 @@ from localization import infer_traits, infer_killstreak, effects, canonical_effe
 from marketplaces import extra_market_links
 from trading_browser import TradingBrowser, SITES
 import notify
+import market_apis
+import open_tab
 import secrets_store
 import throttle
 from profit_scanner import fresh_enough
 from profit_view import render_quick_scan
 from full_scan_view import render_full_scan
 from inventory_view import render_inventory
+from inventory_list import render_compare_nav
 from bulk_view import render_bulk
 
 paste_image = components.declare_component("tf2_paste", path=str(Path(__file__).parent / "paste_component"))
@@ -64,6 +67,9 @@ def trading_browser():
 
 
 def open_market(site,url=None,login=False):
+    if open_tab.opening_mode()=="tab":
+        open_tab.open_in_tab(site,url or SITES[site][1 if login else 0])
+        return
     try:
         with st.spinner("Handelsbrowser wird geöffnet …"):
             trading_browser().open(site,url,login=login)
@@ -75,16 +81,19 @@ def open_market(site,url=None,login=False):
 
 def open_offer(offer):
     url=offer.trade_url if valid_trade_link(offer.trade_url,offer.steamid) else ""
-    if not url and offer.steamid:
+    if not url and offer.steamid and offer.source=="everyday.tf":  # only everyday.tf shows a seller's trade link
         try:
             with st.spinner("Direkter Handelslink wird geladen …"):
                 url=cached_trade_link(offer.steamid)
         except MarketError:
             pass
     open_market(offer.source,url or offer.listing_url)
+    if offer.source=="backpack.tf" and not url:
+        st.info(f"backpack.tf zeigt dort alle Angebote dieses Items. Suche das Gebot von {offer.seller} und sende ihm von dort ein Handelsangebot; "
+                "Preis und Menge prüfst du auf der Seite selbst.")
 
 
-KEY_NAMES = ("backpack_token", "steam_api_key")
+KEY_NAMES = secrets_store.NAMES
 
 
 def forget_key(key):
@@ -132,9 +141,42 @@ def settings():
     token = remembered_key("backpack.tf-Token (optional)", "backpack_token", "BACKPACK_TF_TOKEN",
                            "Ergänzt den Vergleich um Angebote von backpack.tf.")
     st.link_button("Token bei backpack.tf verwalten", "https://backpack.tf/developer")
+    bptf_plan = st.selectbox("backpack.tf-Tempo", list(market_apis.BPTF_PLANS), format_func=market_apis.BPTF_PLANS.get, key="bptf_plan",
+                             help="backpack.tf begrenzt die Abfragen seiner Angebots-Schnittstelle streng (laut Berichten etwa 6 pro Minute, mit Premium etwa 60). "
+                                  "Standard fragt höchstens alle 10 Sekunden und bleibt so unter dem Limit. Hast du backpack.tf Premium, wähle Premium.")
+    bptf_scan = st.selectbox("backpack.tf in Scans", list(market_apis.BPTF_SCAN), format_func=market_apis.BPTF_SCAN.get, key="bptf_scan",
+                             help="Ein Scan fragt viele Items, backpack.tf erlaubt aber nur wenige Abfragen. „Nur wenn ein anderer Markt etwas hat“ spart sie "
+                                  "für Items, bei denen ein Paar möglich ist. „Immer“ findet auch Paare nur auf backpack.tf, dauert aber ca. 10 Sekunden pro Item.")
+    st.divider()
+    st.markdown("**Offizielle Markt-Schnittstellen (API)**")
+    st.caption("Mit einem Schlüssel liest die App STN.Trading und Crate.tf direkt über deren API statt über die Webseite: "
+               "zuverlässiger und ohne Bot-Schutz. Ohne Schlüssel funktioniert alles wie bisher.")
+    stn_key = remembered_key("STN.Trading-API-Schlüssel (optional)", "stn_api_key", "STN_API_KEY",
+                             "Schlüssel von stntrading.eu/dev/apikey. Die STN-API kostet Credits (Guthaben siehe „API-Schlüssel testen“).")
+    st.link_button("STN-Schlüssel erstellen", "https://stntrading.eu/dev/apikey")
+    stn_mode = st.selectbox("STN-API verwenden", list(market_apis.MODES), format_func=market_apis.MODES.get, key="stn_api_mode",
+                            help="Jede STN-Abfrage kostet Credits. Ein Scan fragt viele Items; deshalb nutzt er die API nur auf Wunsch. "
+                                 "Unter 20 Credits Guthaben bleibt die API automatisch aus.")
+    crate_key = remembered_key("Crate.tf-API-Schlüssel (optional)", "crate_api_key", "CRATE_API_KEY",
+                               "Schlüssel für die Crate.tf-API (X-API-Key). Mit ihm wird der ganze Crate.tf-Katalog mit wenigen Abfragen gelesen.")
+    st.link_button("Crate.tf-API-Dokumentation", "https://api.crate.tf/docs")
+    market_apis.configure(stn_key, crate_key, stn_mode, bptf_plan, bptf_scan)
+    if st.button("API-Schlüssel testen", key="test_api_keys"):
+        for label, check, value in (("STN.Trading", market_apis.check_stn_key, stn_key),
+                                    ("Crate.tf", market_apis.check_crate_key, crate_key)):
+            if value.strip():
+                ok, text = check(value)
+                (st.success if ok else st.warning)(f"{label}: {text}")
+        if not (stn_key.strip() or crate_key.strip()):
+            st.info("Trage zuerst einen Schlüssel ein.")
     st.divider()
     st.markdown("**Benachrichtigung**")
     notify.settings_controls()
+    st.divider()
+    st.markdown("**Angebote öffnen**")
+    st.selectbox("Angebote öffnen in", list(open_tab.MODES), format_func=open_tab.MODES.get, key="open_mode",
+                 help="„Neuer Tab“ öffnet das Angebot als Tab in dem Browser, in dem du die App gerade benutzt (dort bist du wahrscheinlich schon bei Steam und den Märkten angemeldet). "
+                      "Das Handelsbrowser-Fenster ist ein eigener Chrome oder Edge; die App braucht ihn nur, um angemeldete Seiten wie STN.Trading und scrap.tf selbst zu lesen.")
     st.divider()
     st.markdown("**Steam-Inventar**")
     remembered_key("Steam-Web-API-Schlüssel (optional)", "steam_api_key", "STEAM_WEB_API_KEY",
@@ -164,10 +206,16 @@ def settings():
     return token
 
 
+def set_compare_quantity(count):
+    st.session_state.compare_qty = max(1, min(int(count), 1000))
+
+
 def reset_result():
     for key in ("results", "selected_identity", "variant", "image_bytes", "traits",
                 "image_digest", "candidates", "ocr", "search_notice", "recognized_name", "image_error"):
         st.session_state.pop(key, None)
+    st.session_state.pop("compare_qty", None)
+    st.session_state.pop("compare_owned", None)
     st.session_state["input_revision"] = st.session_state.get("input_revision", 0) + 1
 
 
@@ -343,7 +391,8 @@ def offer_summary(label, offers, quantity, button):
 
 def market_directory(item=None, reports=()):
     with st.expander(f"Marktplätze & Anmeldungen · {len(SITES)}"):
-        st.caption("Öffne einen Anbieter im lokalen Handelsbrowser. Nach der Anmeldung kannst du die Angebote neu laden.")
+        st.caption("Öffne einen Anbieter in einem neuen Tab deines Browsers (Einstellung „Angebote öffnen in“). Angemeldete Seiten wie STN.Trading und scrap.tf liest die App nur über den "
+                   "Handelsbrowser; dafür dort anmelden und danach die Angebote neu laden.")
         for host, until in throttle.paused_hosts().items():
             st.warning(f"{host} hat Anfragen begrenzt. Pause bis {throttle.until_text(until)} Uhr, bis dahin wird nichts dorthin gesendet.")
         browser = trading_browser()
@@ -485,6 +534,8 @@ def main():
             token = settings()
     mode=st.radio("Bereich",["Preisvergleich","Profit-Scanner","Mein Inventar","Robo-Teile verkaufen"],horizontal=True,label_visibility="collapsed",key="desk_mode")
     notify.play_pending()
+    if mode != "Mein Inventar":
+        st.session_state.pop("inv_list_live", None)  # the item list is gone; see inventory_list.render_item_list
     if mode=="Robo-Teile verkaufen":
         render_bulk(token,trading_browser(),open_offer)
         market_directory()
@@ -504,6 +555,7 @@ def main():
         market_directory(current)
         return
     hero(compact=bool(st.session_state.get("results")))
+    render_compare_nav()
     if st.session_state.get("results"):
         with st.expander("Anderes Item suchen"):
             find_item()
@@ -514,10 +566,14 @@ def main():
         market_directory()
         return
     with st.container(border=True):
-        left, mid, right = st.columns([3, 1, 1.4], vertical_alignment="bottom")
+        left, mid, maxcol, right = st.columns([3, 1, .8, 1.4], vertical_alignment="bottom")
         item = left.selectbox("Itemvariante", results, format_func=lambda x: x["name"], key="variant",
                               index=0 if len(results)==1 else None, placeholder="Qualität und Effekt auswählen …")
-        quantity = mid.number_input("Anzahl", min_value=1, max_value=1000, value=1, step=1)
+        quantity = mid.number_input("Anzahl", min_value=1, max_value=1000, step=1, key="compare_qty")
+        owned = st.session_state.get("compare_owned") or {}
+        if isinstance(item, dict) and owned.get("sku") == item.get("sku") and owned.get("count", 0) > 1:
+            maxcol.button(f"Max ({owned['count']})", on_click=set_compare_quantity, args=(owned["count"],),
+                          help=f"Alle {owned['count']} Stück aus deinem Inventar", width="stretch")
         if right.button("Preise aktualisieren", width="stretch"):
             load_market.clear()
             cached_trade_link.clear()

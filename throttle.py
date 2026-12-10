@@ -19,10 +19,14 @@ POLICY = {
     "stntrading.eu": (3.0, 60),
     "scrap.tf": (3.0, 60),
     "crate.tf": (2.0, 60),
-    "backpack.tf": (2.0, 30),
+    # The v1 snapshot API is rate limited (reports: about 6 requests a minute, 60 with Premium) and answers 429
+    # with Retry-After. Asking every 10 s stays below it; the answer is kept for 5 minutes.
+    "backpack.tf": (10.0, 300),
     "marketplace.tf": (3.0, 60),
     "pricedb.io": (0.5, 60),
     "sku.pricedb.io": (0.5, 600),
+    "api.stntrading.eu": (1.0, 60),
+    "api.crate.tf": (1.0, 60),
     "api.steampowered.com": (1.0, 60),
     "steamcommunity.com": (3.0, 120),
 }
@@ -61,8 +65,18 @@ def until_text(until):
     return datetime.fromtimestamp(until).strftime("%H:%M")
 
 
+_intervals = {}
+
+
+def set_interval(host, seconds):
+    """Override the minimum spacing for one site (e.g. backpack.tf Premium allows a faster pace)."""
+    with _lock:
+        _intervals[host] = float(seconds)
+
+
 def _policy(host):
-    return POLICY.get(host, DEFAULT_POLICY)
+    base = POLICY.get(host, DEFAULT_POLICY)
+    return (_intervals.get(host, base[0]), base[1])
 
 
 def check(host, now=None):
@@ -155,5 +169,5 @@ def clear_cache():
 def reset():
     """Forget all pacing state. Used by tests."""
     with _lock:
-        for table in (_next_slot, _until, _strikes, _last_status, _cache):
+        for table in (_next_slot, _until, _strikes, _last_status, _cache, _intervals):
             table.clear()

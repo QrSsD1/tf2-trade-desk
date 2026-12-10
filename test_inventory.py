@@ -40,8 +40,12 @@ class InventoryTests(unittest.TestCase):
         inv=parse_inventory(ID,[{'assetid':'1','classid':'1'},{'assetid':'2','classid':'2'}],
                             {('1','0'):d,('2','0'):blocked},[{'name':'Non-Craftable Tour of Duty Ticket','sku':'725;6;uncraftable'}])
         self.assertEqual(inv.nontradable,1)
-        self.assertEqual(len(inv.items),1)
+        # the blocked item is listed too (so the whole inventory is visible), but cannot be traded
+        self.assertEqual(len(inv.items),2)
         self.assertEqual(inv.items[0].sku,'725;6;uncraftable')
+        self.assertTrue(inv.items[0].tradable)
+        blocked=inv.items[1]
+        self.assertEqual((blocked.name,blocked.sku,blocked.tradable,blocked.reason),('Other',None,False,'Nicht handelbar'))
 
     def test_paint_is_flagged_for_manual_comparison(self):
         d=description('Vintage Team Captain','Vintage',['Paint Color: Pink as Hell'])

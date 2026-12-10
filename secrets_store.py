@@ -10,7 +10,7 @@ import os
 import tempfile
 from pathlib import Path
 
-NAMES = ("backpack_token", "steam_api_key")
+NAMES = ("backpack_token", "steam_api_key", "stn_api_key", "crate_api_key")
 
 
 def path():

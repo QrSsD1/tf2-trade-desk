@@ -206,7 +206,7 @@ def render_bulk(token, browser, open_offer):
             st.caption(f"Erlös bei dieser Verteilung: {ref_text(totals['revenue'])} für {totals['sold']} von {totals['owned']} Teilen in {len(rows)} Angeboten.")
     fills = [(p, f) for p in plans for f in p.fills[:1]]
     if fills:
-        with st.expander("Preis erneut prüfen und im Handelsbrowser öffnen"):
+        with st.expander("Preis erneut prüfen und Angebot öffnen"):
             index = st.selectbox("Angebot", range(len(fills)), key="robo_pick",
                                  format_func=lambda i: f"{fills[i][0].name} · {ref_text(fills[i][1].unit_scrap)} · {fills[i][1].offer.seller}")
             if st.button("Prüfen und öffnen", key="robo_open"):

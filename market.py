@@ -343,6 +343,42 @@ def valid_trade_link(url, steamid=""):
     return not steamid or (steamid.isdigit() and int(steamid)-76561197960265728 == int(partner))
 
 
+BPTF_QUALITIES = {"0": "Normal", "1": "Genuine", "3": "Vintage", "5": "Unusual", "6": "Unique", "9": "Self-Made",
+                  "11": "Strange", "13": "Haunted", "14": "Collector's", "15": "Decorated Weapon"}
+
+
+def backpack_item_url(name, sku):
+    """Address of the backpack.tf page of one item variant, built only from the parts that site knows:
+    /stats/<quality>/<name>/<Tradable>/<Craftable>[/<crate series or unusual effect>].
+
+    The old link used a ``?sku=`` parameter, which backpack.tf does not know; it answered with an error page.
+    Without enough information the plain classifieds search for the name is used, with the one parameter
+    (``item``) every classifieds link has."""
+    parts = (sku or "").split(";")
+    quality = BPTF_QUALITIES.get(parts[1]) if len(parts) > 1 else None
+    base = (name or "").strip()
+    if not quality or not base:
+        return "https://backpack.tf/classifieds" + ("?" + urlencode({"item": base}) if base else "")
+    flags = parts[2:]
+    series = next((p[1:] for p in flags if re.fullmatch(r"c\d+", p)), "")
+    effect = next((p[1:] for p in flags if re.fullmatch(r"u\d+", p)), "")
+    base = re.sub(r"^Non-Craftable\s+", "", base)
+    if series:
+        base = re.sub(r"\s*#\d+$", "", base)  # "Mann Co. Supply Crate #101": the series goes into the address
+    if quality == "Unusual" and effect:
+        from localization import translations
+        label = next((e["name"] for e in translations()["effects"] if str(e["id"]) == effect), "")
+        if label and base.casefold().startswith(label.casefold() + " "):
+            base = base[len(label) + 1:]
+    elif quality in ("Strange", "Vintage", "Genuine", "Haunted", "Collector's"):
+        base = re.sub(r"^" + re.escape(quality) + r"\s+", "", base)
+    segments = [quality, base, "Non-Tradable" if "untradable" in flags else "Tradable",
+                "Non-Craftable" if "uncraftable" in flags else "Craftable"]
+    if series or effect:
+        segments.append(series or effect)
+    return "https://backpack.tf/stats/" + "/".join(quote(s, safe="") for s in segments)
+
+
 class OfferList(list):
     """Offers of one source plus a short remark on what was read and what was dropped."""
     note = ""
@@ -367,7 +403,7 @@ def demands_extras(item):
     return False
 
 
-def _backpack_rows(item_key, sku, token):
+def _backpack_rows(item_key, sku, token, name=None):
     data = get("https://backpack.tf/api/classifieds/listings/snapshot",
                params={"appid": 440, "sku": item_key, "token": token}).json()
     rows = data.get("listings", []) if isinstance(data, dict) else []
@@ -394,10 +430,20 @@ def _backpack_rows(item_key, sku, token):
             continue
         user = row.get("user") or {}
         offers.append(Listing(side, price, user.get("name", "backpack.tf-Händler"),
-            "backpack.tf", "https://backpack.tf/classifieds?" + urlencode({"sku": sku}) + "#" + str(row.get("id", "")),
+            "backpack.tf", backpack_item_url(name, sku),
             str(row.get("steamid", "")), user.get("tradeOfferUrl", ""),
-            updated=row.get("bump") or row.get("timestamp"), details=row.get("details", "")))
+            stock=_bptf_stock(row), updated=row.get("bump") or row.get("timestamp"),
+            details=(row.get("details", "") + " " if row.get("details") else "") + "backpack.tf: ein Stück je Angebot."))
     return offers, len(rows), {k: v for k, v in dropped.items() if v}
+
+
+def _bptf_stock(row):
+    """A backpack.tf listing names one item (sell) or one wanted item (buy) unless it states an amount."""
+    amount = row.get("amount")
+    return amount if isinstance(amount, int) and not isinstance(amount, bool) and amount > 0 else 1
+
+
+_BPTF_FORM = {"form": None}  # which spelling of the snapshot's "sku" parameter worked: "name" or "sku"
 
 
 def backpack_listings(sku, token, name=None):
@@ -408,10 +454,17 @@ def backpack_listings(sku, token, name=None):
     dropped is written into ``note`` so an empty result can be explained.
     """
     attempts = [key for key in dict.fromkeys([name, sku]) if key]
+    # Every request counts against a tight limit: once one spelling has been answered with entries, only it is used.
+    if _BPTF_FORM["form"] == "sku":
+        attempts = [sku]
+    elif _BPTF_FORM["form"] == "name" and name:
+        attempts = [name]
     notes = []
     for key in attempts:
-        offers, total, dropped = _backpack_rows(key, sku, token)
+        offers, total, dropped = _backpack_rows(key, sku, token, name)
         label = "Name" if key == name else "SKU"
+        if total:
+            _BPTF_FORM["form"] = "name" if key == name else "sku"
         extra = ", ".join(f"{n} {why}" for why, n in dropped.items())
         notes.append(f"Abfrage per {label}: {total} Einträge" + (f", davon verworfen: {extra}" if extra else ""))
         if offers:
@@ -431,37 +484,57 @@ def stock_note(offers):
     return f", davon {known} mit Bestand" if known else " ohne Mengenangabe"
 
 
-def collect_listings(name, sku, token="", browser=None):
+def collect_listings(name, sku, token="", browser=None, bulk=False):
     from marketplaces import (SourceReport, ManualSearch, NotListed, stn_listings, stn_url,
                               scrap_listings, scrap_url, crate_listings, crate_url)
+    import market_apis
     offers, errors, reports = [], [], []
+    bp_url = backpack_item_url(name, sku)
     jobs = [("everyday.tf", "https://everyday.tf/search-global?"+urlencode({"search":name}),lambda: everyday_listings(name,browser)),
-            ("STN.Trading",stn_url(name,sku),lambda: stn_listings(name,sku,browser)),
+            ("STN.Trading",stn_url(name,sku),lambda: stn_listings(name,sku,browser,bulk)),
             ("scrap.tf",scrap_url(sku),lambda: scrap_listings(name,sku,browser)),
-            ("Crate.tf",crate_url(sku),lambda: crate_listings(name,sku,browser))]
-    if token:
-        jobs.append(("backpack.tf","https://backpack.tf/classifieds?"+urlencode({"sku":sku}), lambda: backpack_listings(sku, token, name)))
+            ("Crate.tf",crate_url(sku),lambda: crate_listings(name,sku,browser,bulk))]
+    backpack = ("backpack.tf", bp_url, lambda: backpack_listings(sku, token, name))
+    # backpack.tf allows only a few requests a minute. In a scan it can be asked last, and only for items
+    # where another market has something (setting), so the limit is spent where it can matter.
+    scan_mode = market_apis.bptf_scan_mode() if bulk else "always"
+    deferred = None
+    if not token:
+        reports.append(SourceReport("backpack.tf","Token erforderlich","Optionalen Zugangstoken unter Einstellungen eintragen",0,bp_url))
+    elif scan_mode == "never":
+        reports.append(SourceReport("backpack.tf","Übersprungen","Einstellung: backpack.tf wird in Scans nicht abgefragt",0,bp_url))
+    elif scan_mode == "others":
+        deferred = backpack
     else:
-        reports.append(SourceReport("backpack.tf","Token erforderlich","Optionalen Zugangstoken unter Einstellungen eintragen",0,
-                                    "https://backpack.tf/classifieds?"+urlencode({"sku":sku})))
+        jobs.append(backpack)
+
+    def settle(source, url, call):
+        try:
+            result = call()
+            found,dropped=plausible_offers(sku,result)
+            offers.extend(found)
+            note=f"; {dropped} unplausible Preise ausgeschlossen" if dropped else ""
+            if getattr(result,"note",""):note+=f" ({result.note})"
+            reports.append(SourceReport(source,"Abgefragt",f"{len(found)} passende Angebote{stock_note(found)}{note}",len(found),url))
+        except ManualSearch as exc:
+            reports.append(SourceReport(source,"Manuell prüfen",str(exc),0,url))
+        except NotListed as exc:
+            reports.append(SourceReport(source,"Nicht gelistet",str(exc),0,url))
+        except SourcePaused as exc:
+            errors.append(f"{source}: {exc}")
+            reports.append(SourceReport(source,"Pausiert",str(exc),0,url))
+        except (MarketError, ValueError, KeyError) as exc:
+            message=f"{source}: {exc}"
+            errors.append(message)
+            reports.append(SourceReport(source,"Nicht erreichbar",str(exc),0,url))
+
     with ThreadPoolExecutor(max_workers=5) as pool:
         pending = [(source,url,pool.submit(fn)) for source,url,fn in jobs]
         for source,url,future in pending:
-            try:
-                found,dropped=plausible_offers(sku,future.result())
-                offers.extend(found)
-                note=f"; {dropped} unplausible Preise ausgeschlossen" if dropped else ""
-                if getattr(future.result(),"note",""):note+=f" ({future.result().note})"
-                reports.append(SourceReport(source,"Abgefragt",f"{len(found)} passende Angebote{stock_note(found)}{note}",len(found),url))
-            except ManualSearch as exc:
-                reports.append(SourceReport(source,"Manuell prüfen",str(exc),0,url))
-            except NotListed as exc:
-                reports.append(SourceReport(source,"Nicht gelistet",str(exc),0,url))
-            except SourcePaused as exc:
-                errors.append(f"{source}: {exc}")
-                reports.append(SourceReport(source,"Pausiert",str(exc),0,url))
-            except (MarketError, ValueError, KeyError) as exc:
-                message=f"{source}: {exc}"
-                errors.append(message)
-                reports.append(SourceReport(source,"Nicht erreichbar",str(exc),0,url))
+            settle(source, url, future.result)
+    if deferred:
+        if offers:
+            settle(*deferred)
+        else:
+            reports.append(SourceReport("backpack.tf","Übersprungen","Scan-Einstellung: nur wenn ein anderer Markt etwas hat (hier hatte keiner etwas)",0,bp_url))
     return offers, errors, reports

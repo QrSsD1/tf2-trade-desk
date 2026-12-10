@@ -77,6 +77,11 @@ class BackpackSpecialOrderTests(unittest.TestCase):
 
 
 class BackpackTests(unittest.TestCase):
+    def setUp(self):
+        import market
+        market._BPTF_FORM["form"] = None
+        self.addCleanup(market._BPTF_FORM.update, form=None)
+
     @patch("market.get")
     def test_item_name_is_asked_first_and_listings_are_read(self, get):
         get.return_value = answer([row("sell"), row("buy", keys=0, metal=40)])
@@ -115,6 +120,71 @@ class BackpackTests(unittest.TestCase):
         report = next(r for r in reports if r.source == "backpack.tf")
         self.assertEqual((report.state, report.count), ("Abgefragt", 1))
         self.assertIn("Abfrage per Name", report.message)
+
+
+class BackpackLimitTests(unittest.TestCase):
+    """backpack.tf allows only a few snapshot requests a minute: spend them carefully."""
+
+    def setUp(self):
+        import market
+        import market_apis
+        import throttle
+        market._BPTF_FORM["form"] = None
+        throttle.reset()
+        market_apis.reset()
+        for cleanup in (market_apis.reset, throttle.reset, lambda: market._BPTF_FORM.update(form=None)):
+            self.addCleanup(cleanup)
+
+    @patch("market.get")
+    def test_the_spelling_that_worked_is_the_only_one_asked_afterwards(self, get):
+        get.side_effect = [answer([]), answer([row("sell")]), answer([row("sell")]), answer([])]
+        backpack_listings(SKU, "token", NAME)                      # name: empty, then sku: works
+        self.assertEqual(get.call_count, 2)
+        get.reset_mock()
+        get.side_effect = [answer([])]
+        backpack_listings("205;6;kt-3", "token", "Other Name")     # learned: only the SKU form, one request
+        self.assertEqual([c.kwargs["params"]["sku"] for c in get.call_args_list], ["205;6;kt-3"])
+
+    @patch("market.get")
+    def test_one_listing_is_one_piece_unless_it_states_an_amount(self, get):
+        get.return_value = answer([row("sell"), row("buy", keys=0, metal=40, amount=3)])
+        offers = backpack_listings(SKU, "token", NAME)
+        self.assertEqual({o.side: o.stock for o in offers}, {"sell": 1, "buy": 3})
+
+    def test_plan_sets_the_pace(self):
+        import market_apis
+        import throttle
+        self.assertEqual(throttle._policy("backpack.tf")[0], 10.0)
+        market_apis.configure(bptf_plan="premium")
+        self.assertEqual(throttle._policy("backpack.tf")[0], 1.5)
+        market_apis.configure(bptf_plan="standard")
+        self.assertEqual(throttle._policy("backpack.tf")[0], 10.0)
+        market_apis.configure(bptf_plan="nonsense", bptf_scan="nonsense")
+        self.assertEqual((market_apis._config["bptf_plan"], market_apis._config["bptf_scan"]), ("standard", "others"))
+
+    def run_collect(self, bulk, mode, others):
+        import market_apis
+        market_apis.configure(bptf_scan=mode)
+        everyday = [Listing("sell", {"keys": 0, "metal": 5}, "S", "everyday.tf", "u", stock=2)] if others else []
+        with patch("marketplaces.crate_listings", return_value=[]), patch("marketplaces.stn_listings", return_value=[]),                 patch("marketplaces.scrap_listings", return_value=[]), patch("market.everyday_listings", return_value=everyday),                 patch("market.backpack_listings", return_value=[]) as bp:
+            offers, errors, reports = collect_listings(NAME, SKU, "token", bulk=bulk)
+        return bp, {r.source: r for r in reports}
+
+    def test_scan_modes(self):
+        bp, reports = self.run_collect(bulk=True, mode="others", others=False)
+        bp.assert_not_called()
+        self.assertEqual(reports["backpack.tf"].state, "Übersprungen")
+        bp, reports = self.run_collect(bulk=True, mode="others", others=True)
+        bp.assert_called_once()
+        self.assertEqual(reports["backpack.tf"].state, "Abgefragt")
+        bp, reports = self.run_collect(bulk=True, mode="never", others=True)
+        bp.assert_not_called()
+        self.assertEqual(reports["backpack.tf"].state, "Übersprungen")
+        bp, reports = self.run_collect(bulk=True, mode="always", others=False)
+        bp.assert_called_once()
+        # a single item (price comparison, Robo-Teile) always asks backpack.tf, whatever the scan setting
+        bp, reports = self.run_collect(bulk=False, mode="never", others=False)
+        bp.assert_called_once()
 
 
 class OverviewTests(unittest.TestCase):

@@ -32,6 +32,7 @@ class SaleResult:
     checked_at: float
     errors: tuple[str,...]=()
     sources: tuple=()
+    bids: tuple=()  # every valid buy offer, highest first (for splitting a stack over several buyers)
 
 
 def reference_value(record,rate):
@@ -45,6 +46,20 @@ def reference_value(record,rate):
         except Exception:return None
     low,high=total_scrap(record['buy'],rate),total_scrap(record['sell'],rate)
     return (low+high)/2 if high>=low and high>0 else None
+
+
+def allocate_bids(bids,quantity):
+    """Greedy split of ``quantity`` pieces over buy offers (highest first). Returns ([(offer, pieces)], unsold).
+
+    A bid without a stated capacity takes one piece. Only what the buyers confirm is counted."""
+    left,lines=quantity,[]
+    for offer in bids:
+        take=min(left,offer.stock if offer.stock is not None else 1)
+        if take>0:
+            lines.append((offer,take))
+            left-=take
+        if left<=0:break
+    return lines,left
 
 
 def evaluate_sale(item,offers,record,rate,filters,steamid='',now=None,errors=(),sources=()):
@@ -65,7 +80,8 @@ def evaluate_sale(item,offers,record,rate,filters,steamid='',now=None,errors=(),
     exceptional=bool(offer and offer.stock is not None and gain is not None and gain>0
                      and gain>=filters.min_advantage_scrap and percent>=filters.min_percent and fresh)
     qty=min(item.quantity,offer.stock if offer.stock is not None else 1) if offer else 0
-    return SaleResult(item,offer,fair,gain,percent,exceptional,record,fresh,qty,now,tuple(errors),tuple(sources))
+    ranked=tuple(sorted(bids,key=lambda o:total_scrap(o.price,rate),reverse=True))
+    return SaleResult(item,offer,fair,gain,percent,exceptional,record,fresh,qty,now,tuple(errors),tuple(sources),ranked)
 
 
 def scan_inventory(inventory,records,rate,filters,token='',browser=None,progress=None):
@@ -76,7 +92,7 @@ def scan_inventory(inventory,records,rate,filters,token='',browser=None,progress
         if throttle.all_paused():
             return evaluate_sale(item,[],references.get(item.sku),rate,filters,inventory.steamid,
                                  errors=["Nicht geprüft: alle Marktplätze haben Anfragen begrenzt (Pause aktiv)"])
-        offers,errors,sources=collect_listings(item.name,item.sku,token,browser)
+        offers,errors,sources=collect_listings(item.name,item.sku,token,browser,bulk=True)
         return evaluate_sale(item,offers,references.get(item.sku),rate,filters,inventory.steamid,
                              errors=errors,sources=sources)
     with ThreadPoolExecutor(max_workers=2) as pool:

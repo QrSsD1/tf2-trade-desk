@@ -6,7 +6,8 @@ import time
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
-from market import Listing, MarketError, get
+from market import Listing, MarketError, OfferList, backpack_item_url, get
+import market_apis
 
 
 @dataclass(frozen=True)
@@ -91,9 +92,17 @@ def parse_stn(html, name, sku, url):
     return offers
 
 
-def stn_listings(name,sku,browser=None):
+def stn_listings(name,sku,browser=None,bulk=False):
     url = stn_url(name,sku)
-    return parse_stn(market_html("STN.Trading",url,browser),name,sku,url)
+    skipped = ""
+    if market_apis.stn_enabled(bulk):
+        try:
+            return market_apis.stn_api_listings(stn_name(name,sku),url)
+        except market_apis.ApiUnavailable as exc:
+            skipped = f"API nicht genutzt: {exc}; Seite gelesen"
+    offers = OfferList(parse_stn(market_html("STN.Trading",url,browser),name,sku,url))
+    offers.note = skipped
+    return offers
 
 
 def scrap_url(sku):
@@ -164,8 +173,24 @@ def parse_crate(html,name,sku,url):
     return offers
 
 
-def crate_listings(name,sku,browser=None):
+def crate_listings(name,sku,browser=None,bulk=False):
     url=crate_url(sku)
+    skipped = ""
+    if market_apis.has_key("crate"):
+        try:
+            offers = market_apis.crate_api_listings(sku,url)
+            if offers is None:
+                raise NotListed("Crate.tf führt diese Variante nicht (nicht im Katalog der Crate.tf-API)")
+            return offers
+        except market_apis.ApiUnavailable as exc:
+            skipped = f"API nicht genutzt: {exc}; Seite gelesen"
+    result = crate_page_listings(name,sku,browser,url)
+    result = OfferList(result)
+    result.note = skipped
+    return result
+
+
+def crate_page_listings(name,sku,browser,url):
     try:
         html=market_html("Crate.tf",url,browser)
     except MarketError as exc:
@@ -181,7 +206,7 @@ def extra_market_links(name,sku):
         ("scrap.tf",scrap_url(sku)),
         ("STN.Trading",stn_url(name,sku)),
         ("Crate.tf",crate_url(sku)),
-        ("backpack.tf","https://backpack.tf/classifieds?sku="+quote(sku,safe="")),
+        ("backpack.tf",backpack_item_url(name,sku)),
         ("Quicksell.store","https://quicksell.store/"),
         ("Marketplace.tf","https://marketplace.tf/items/tf2/"+quote(sku,safe=";")),
         ("Mannco.store","https://mannco.store/"),
