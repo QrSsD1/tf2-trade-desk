@@ -22,6 +22,20 @@ class AppTests(unittest.TestCase):
         self.assertTrue(any("Itemname" in x.label for x in app.text_input))
         self.assertEqual(len([b for b in app.button if b.label=="Anmelden"]),8)
 
+    @patch("market.search_items", return_value=[])
+    def test_screenshot_search_sends_only_the_selected_item_name(self, search):
+        import base64
+        app = self.app()
+        item = "Mann Co. Supply Crate Key"
+        app.session_state["image_bytes"] = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=")
+        app.session_state["image_digest"] = "ocr-search"
+        app.session_state["candidates"] = [item]
+        app.session_state["traits"] = {"quality": None}
+        app.session_state["ocr"] = [f"Private screenshot text {item}"]
+        app.run()
+        self.assertFalse(app.exception)
+        search.assert_called_once_with(item)
+
     @patch("market.search_items")
     def test_unusual_without_effect_never_prices_a_random_effect(self, search):
         import base64

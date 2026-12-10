@@ -4,10 +4,10 @@
 * Crate.tf     https://api.crate.tf/docs       (key in the X-API-Key header, whole catalog in a few pages)
 
 An API answer is cleaner than a scraped page: no Cloudflare page, no changed layout. Every call goes
-through throttle.py like all other requests. Whenever an API cannot be used (no key, credits low, key
-rejected, error) ``ApiUnavailable`` is raised and the caller falls back to the normal page reading, so
-a missing key never makes the tool worse. Nothing here ever creates a trade or transaction.
+through throttle.py like all other requests. If an API cannot be used, ``ApiUnavailable`` is raised.
+STN can fall back to its public page. Crate.tf is offered as a manual link in that case.
 """
+import math
 import threading
 import time
 
@@ -35,7 +35,7 @@ class ApiError(MarketError):
 
 
 class ApiUnavailable(MarketError):
-    """The API is not used for this request; the caller reads the page instead."""
+    """The API is not available for this request."""
 
 
 _lock = threading.Lock()
@@ -77,10 +77,6 @@ def credit():
 def bptf_scan_mode():
     """How backpack.tf takes part in scans: "others" (only when another market has something), "always", "never"."""
     return _config["bptf_scan"]
-
-
-def has_key(name):
-    return bool(_config.get(name))
 
 
 def _usable(name):
@@ -130,22 +126,11 @@ def _price(raw, metal_key):
         return None
     try:
         keys, metal = int(raw.get("keys", 0) or 0), float(raw.get(metal_key, 0) or 0)
-    except (TypeError, ValueError):
+    except (OverflowError, TypeError, ValueError):
         return None
-    if keys < 0 or metal < 0 or (keys == 0 and metal == 0):
+    if keys < 0 or not math.isfinite(metal) or metal < 0 or (keys == 0 and metal == 0):
         return None
     return {"keys": keys, "metal": metal}
-
-
-def _order(a, b):
-    """A shop never pays more than it asks: the lower price is its bid, the higher its ask.
-
-    Doing it this way keeps the result right whichever side the API calls "buy" or "sell".
-    """
-    if a is None or b is None:
-        return None, None
-    low, high = sorted((a, b), key=lambda p: (p["keys"], p["metal"]))
-    return low, high
 
 
 # ---- STN.Trading ----------------------------------------------------------------------------
@@ -207,7 +192,8 @@ def stn_api_listings(full_name, url):
         raise ApiUnavailable(f"STN-API: {text}")
     item = body.get("item") or {}
     pricing, stock = item.get("pricing") or {}, item.get("stock") or {}
-    bid, ask = _order(_price(pricing.get("buy"), "metal"), _price(pricing.get("sell"), "metal"))
+    bid = _price(pricing.get("buy"), "metal")
+    ask = _price(pricing.get("sell"), "metal")
     try:
         level, limit = int(stock.get("level")), int(stock.get("limit"))
     except (TypeError, ValueError):
@@ -256,7 +242,8 @@ def crate_api_listings(sku, url):
     row = crate_catalog().get(sku)
     if row is None:
         return None
-    bid, ask = _order(_price(row.get("buy_price"), "refined"), _price(row.get("sell_price"), "refined"))
+    bid = _price(row.get("buy_price"), "refined")
+    ask = _price(row.get("sell_price"), "refined")
     updated = row.get("updated_at")
     offers = OfferList()
     detail = "Crate.tf, gelesen über die offizielle API; Handel auf der Crate.tf-Itemseite, Steam-Anmeldung erforderlich."

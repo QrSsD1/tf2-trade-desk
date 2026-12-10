@@ -40,7 +40,7 @@ def manifest_paths(root):
             raise ValueError("Forbidden release manifest path")
         file = root.joinpath(*path.parts)
         if any(parent.is_symlink() or getattr(parent, "is_junction", lambda: False)()
-               for parent in (file, *file.parents) if parent != root):
+               for parent in (file, *file.parents) if parent != root and parent.is_relative_to(root)):
             raise ValueError("Release paths must not be links")
         if not file.is_file() or not file.resolve().is_relative_to(root.resolve()):
             raise ValueError("Missing or external release file")
@@ -54,7 +54,9 @@ def known_secrets(root):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     values = list(module.load().values())
-    values += [os.getenv(key, "") for key in ("BACKPACK_TF_TOKEN", "STEAM_WEB_API_KEY", "STEAM_API_KEY")]
+    values += [os.getenv(key, "") for key in (
+        "BACKPACK_TF_TOKEN", "STEAM_WEB_API_KEY", "STEAM_API_KEY", "STN_API_KEY", "CRATE_API_KEY"
+    )]
     return [v for v in values if isinstance(v, str) and len(v) >= 8]
 
 
@@ -100,13 +102,22 @@ def tracked_extras(root, allowed):
     return [n for n in result.stdout.decode("utf-8").split("\0") if n and n not in allowed | {"SHA256SUMS"}]
 
 
+def checksum_text(contents, *, normalize_newlines=False):
+    lines = []
+    for name, data in contents.items():
+        if normalize_newlines:
+            data = data.replace(b"\r\n", b"\n")
+        lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
+    return "".join(lines)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Check the manifest and Git index without writing")
-    parser.add_argument("--output", type=Path, help="New ZIP path outside the source directory")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--check", action="store_true", help="Check the manifest, Git index and checksums without writing")
+    action.add_argument("--refresh-checksums", action="store_true", help="Regenerate the source SHA256SUMS")
+    action.add_argument("--output", type=Path, help="New ZIP path outside the source directory")
     args = parser.parse_args(argv)
-    if args.check == bool(args.output):
-        parser.error("Choose exactly one of --check or --output")
     try:
         files = manifest_paths(ROOT)
         secrets = known_secrets(ROOT)
@@ -118,14 +129,28 @@ def main(argv=None):
             for name, line, kind in findings:
                 print(f"BLOCKED: {name}:{line}: {kind}", file=sys.stderr)
             return 1
-        print(f"Checked {len(files)} source files; {len(secrets)} local secret values compared; no findings.")
-        if args.check:
+        contents = {name: file.read_bytes() for name, file in files}
+        checksums = checksum_text(contents)
+        if args.check or args.refresh_checksums:
+            checksum_file = ROOT / "SHA256SUMS"
+            if checksum_file.is_symlink() or getattr(checksum_file, "is_junction", lambda: False)():
+                raise ValueError("Checksum file must not be a link")
+            # Source checkouts can have CRLF. A ZIP carries exact-byte hashes for its own files.
+            source_checksums = checksum_text(contents, normalize_newlines=True)
+            if args.refresh_checksums:
+                checksum_file.write_text(source_checksums, encoding="utf-8", newline="\n")
+                print(f"Updated SHA256SUMS for {len(files)} source files.")
+            elif (not checksum_file.is_file()
+                  or checksum_file.read_text(encoding="utf-8") not in (checksums, source_checksums)):
+                print("SHA256SUMS is stale. Run python tools/prepare_release.py --refresh-checksums.", file=sys.stderr)
+                return 1
+            else:
+                print(f"Checked {len(files)} source files and checksums; {len(secrets)} local secret values compared; no findings.")
             return 0
         output = args.output.resolve()
         if output.is_relative_to(ROOT) or output.suffix.lower() != ".zip":
             raise ValueError("Use a ZIP destination outside the source directory")
         # Snapshot exactly the bytes just scanned; scan again before creating an exclusive ZIP.
-        contents = {name: file.read_bytes() for name, file in files}
         import tempfile
         with tempfile.TemporaryDirectory(prefix="tf2-release-check-") as temporary:
             snapshots = []
@@ -136,7 +161,6 @@ def main(argv=None):
                 snapshots.append((name, file))
             if scan(snapshots, secrets):
                 raise ValueError("Source changed during validation; run again")
-        checksums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in contents.items())
         output.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED) as archive:
             for name, data in contents.items():

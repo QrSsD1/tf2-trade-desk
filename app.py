@@ -149,8 +149,8 @@ def settings():
                                   "für Items, bei denen ein Paar möglich ist. „Immer“ findet auch Paare nur auf backpack.tf, dauert aber ca. 10 Sekunden pro Item.")
     st.divider()
     st.markdown("**Offizielle Markt-Schnittstellen (API)**")
-    st.caption("Mit einem Schlüssel liest die App STN.Trading und Crate.tf direkt über deren API statt über die Webseite: "
-               "zuverlässiger und ohne Bot-Schutz. Ohne Schlüssel funktioniert alles wie bisher.")
+    st.caption("Bei STN.Trading ist die API optional. Für automatische Crate.tf-Preise brauchst du einen API-Schlüssel. "
+               "Über den Itemlink kannst du Crate.tf auch direkt öffnen.")
     stn_key = remembered_key("STN.Trading-API-Schlüssel (optional)", "stn_api_key", "STN_API_KEY",
                              "Schlüssel von stntrading.eu/dev/apikey. Die STN-API kostet Credits (Guthaben siehe „API-Schlüssel testen“).")
     st.link_button("STN-Schlüssel erstellen", "https://stntrading.eu/dev/apikey")
@@ -306,9 +306,7 @@ def confirm_image():
                         elif traits.get("quality") is not None:
                             state.results = [recognized_item(selected, traits["quality"], effect)]
                         else:
-                            query = next((line for line in state.get("ocr", []) if
-                                line.casefold().endswith(selected.casefold()) and len(line)<len(selected)+80), selected)
-                            state.results = search_items(query)
+                            state.results = search_items(selected)
                     if not state.results:
                         st.info("Keine Variante gefunden. Versuche die Namensuche.")
                 except (MarketError, ValueError) as exc:

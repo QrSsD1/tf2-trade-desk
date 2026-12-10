@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 import market_apis
 import throttle
 from market import MarketError, collect_listings
-from marketplaces import NotListed, crate_listings, stn_listings
+from marketplaces import ManualSearch, NotListed, crate_listings, stn_listings
 
 NAME = "Strange Specialized Killstreak Carbonado Botkiller Medi Gun Mk.I"
 SKU = "903;11;kt-2"
@@ -55,14 +55,26 @@ class StnApiTests(Base):
         self.assertEqual(market_apis.credit()["available"], 97)  # 100 before the call, 3 spent
 
     @patch("market_apis.requests.get")
-    def test_a_shop_never_pays_more_than_it_asks_whichever_way_the_api_names_the_sides(self, get):
+    def test_keeps_the_api_side_when_key_and_metal_amounts_cross(self, get):
         market_apis.configure(stn="KEY")
         swapped = {"success": 1, "item": {"pricing": {"buy": {"keys": 2, "metal": 0}, "sell": {"keys": 1, "metal": 50}},
                                           "stock": {"level": 1, "limit": 5}}}
         get.return_value = reply(200, swapped)
         by_side = {o.side: o for o in market_apis.stn_api_listings(NAME, URL)}
-        self.assertEqual(by_side["buy"].price, {"keys": 1, "metal": 50.0})
-        self.assertEqual(by_side["sell"].price, {"keys": 2, "metal": 0.0})
+        self.assertEqual(by_side["buy"].price, {"keys": 2, "metal": 0.0})
+        self.assertEqual(by_side["sell"].price, {"keys": 1, "metal": 50.0})
+
+    @patch("market_apis.requests.get")
+    def test_one_sided_stn_prices_keep_their_side(self, get):
+        market_apis.configure(stn="KEY")
+        for side, metal in (("buy", 10), ("sell", 11)):
+            with self.subTest(side=side):
+                throttle.clear_cache()
+                get.return_value = reply(200, {"success": 1, "item": {
+                    "pricing": {side: {"metal": metal}}, "stock": {"level": 3, "limit": 10}}})
+                offers = market_apis.stn_api_listings(NAME, URL)
+                self.assertEqual([(o.side, o.price["metal"], o.stock) for o in offers],
+                                 [(side, metal, 7 if side == "buy" else 3)])
 
     @patch("market_apis.requests.get")
     def test_full_stock_means_no_ask_and_no_room_means_no_bid(self, get):
@@ -182,32 +194,44 @@ class CrateApiTests(Base):
         self.assertEqual(list(market_apis.crate_api_listings("5822;6", "u")), [])
         self.assertIsNone(market_apis.crate_api_listings("205;6;kt-3", "u"))
 
-    @patch("marketplaces.crate_page_listings", side_effect=AssertionError("page must not be read"))
+    @patch("marketplaces.market_html", side_effect=AssertionError("page must not be read"))
     @patch("market_apis.requests.get")
     def test_crate_listings_trusts_the_catalog_for_not_listed(self, get, page):
         market_apis.configure(crate="CKEY")
         get.side_effect = [reply(200, CRATE_PAGE_1), reply(200, CRATE_PAGE_2)]
-        self.assertEqual(len(crate_listings("Mann Co. Supply Crate Key", "5021;6")), 2)
+        self.assertEqual(len(crate_listings("5021;6")), 2)
         with self.assertRaises(NotListed):
-            crate_listings(NAME, SKU)
+            crate_listings(SKU)
+        page.assert_not_called()
 
-    @patch("marketplaces.crate_page_listings", return_value=[])
+    @patch("market_apis.crate_catalog")
+    def test_one_sided_crate_prices_keep_their_side(self, catalog):
+        for side, quantity_key, stock in (("buy", "user_can_sell_qty", 8), ("sell", "user_can_buy_qty", 12)):
+            with self.subTest(side=side):
+                catalog.return_value = {"5021;6": {f"{side}_price": {"refined": 58}, quantity_key: stock}}
+                offers = market_apis.crate_api_listings("5021;6", "https://crate.tf/item/5021-6")
+                self.assertEqual([(o.side, o.price["metal"], o.stock) for o in offers], [(side, 58, stock)])
+
+    @patch("marketplaces.market_html")
     @patch("market_apis.requests.get")
-    def test_rejected_crate_key_falls_back_to_the_page(self, get, page):
+    def test_rejected_crate_key_only_offers_manual_review(self, get, page):
         market_apis.configure(crate="BAD")
         get.return_value = reply(401, {"detail": "invalid_api_key"})
-        offers = crate_listings(NAME, SKU)
-        self.assertEqual(list(offers), [])
-        self.assertIn("API nicht genutzt", offers.note)
-        page.assert_called_once()
+        with self.assertRaisesRegex(ManualSearch, "Schlüssel abgelehnt"):
+            crate_listings(SKU)
         get.reset_mock()
-        crate_listings(NAME, SKU)
+        with self.assertRaises(ManualSearch):
+            crate_listings(SKU)
         get.assert_not_called()
+        page.assert_not_called()
 
-    @patch("marketplaces.crate_page_listings", return_value=[])
-    def test_without_a_key_nothing_changes(self, page):
-        self.assertEqual(list(crate_listings(NAME, SKU)), [])
-        page.assert_called_once()
+    @patch("marketplaces.market_html")
+    @patch("market_apis.requests.get")
+    def test_without_a_key_crate_does_not_make_requests(self, get, page):
+        with self.assertRaisesRegex(ManualSearch, "kein API-Schlüssel"):
+            crate_listings(SKU)
+        get.assert_not_called()
+        page.assert_not_called()
 
 
 class KeyCheckTests(Base):

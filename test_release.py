@@ -5,11 +5,25 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.prepare_release import manifest_paths, scan
+from tools.prepare_release import main, manifest_paths, scan
 from local_game_data import load_translations
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_check_detects_stale_checksums_but_accepts_checkout_line_endings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "sample.txt"
+            source.write_bytes(b"first line\r\n")
+            (root / "release-files.json").write_text(json.dumps(["sample.txt"]), encoding="utf-8")
+            with patch("tools.prepare_release.ROOT", root), patch("tools.prepare_release.known_secrets", return_value=[]):
+                self.assertEqual(main(["--refresh-checksums"]), 0)
+                self.assertEqual(main(["--check"]), 0)
+                source.write_bytes(b"first line\n")
+                self.assertEqual(main(["--check"]), 0)
+                source.write_bytes(b"changed line\n")
+                self.assertEqual(main(["--check"]), 1)
+
     def test_secret_values_are_blocked_without_disclosing_them(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.txt"
