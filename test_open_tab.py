@@ -30,7 +30,7 @@ class AllowedTests(unittest.TestCase):
                           ("everyday.tf", "javascript:alert(1)"),
                           ("everyday.tf", "https://evil.example/item/1"),                  # other host
                           ("everyday.tf", "https://everyday.tf.evil.example/item/1"),
-                          ("everyday.tf", "https://user:pw@everyday.tf/item/1"),            # credentials in the address
+                          ("everyday.tf", "https://user:@everyday.tf/item/1"),              # username in the address
                           ("Unbekannt", LISTING_URL),                                       # not a known market
                           ("everyday.tf", "https://steamcommunity.com/id/someone"),         # Steam, but not a trade link
                           (open_tab.STEAM_INVENTORY, "https://steamcommunity.com/profiles/123/inventory/"),
