@@ -29,7 +29,7 @@ Start: `Starten.cmd` doppelklicken (siehe „Start unter Windows“ weiter unten
 | **Variante / SKU** | Das genaue Item mit Qualität, Effekt und Eigenschaften. „Strange Professional Killstreak Rocket Launcher“ und „Rocket Launcher“ sind verschiedene Varianten mit verschiedenen Preisen. Die SKU ist ihr Code, z. B. `205;11;kt-3`. |
 | **Referenzpreis / Katalogpreis** | Ein Richtwert von PriceDB (stammt von backpack.tf). Er hilft bei der Auswahl und bei der Schätzung des Marktwerts, ist aber **nie** ein echtes Angebot. |
 | **Bestand / Ankaufkapazität** | Wie viele Stück ein Verkäufer wirklich hat bzw. ein Käufer noch abnehmen will. Nur bestätigte Mengen zählen. |
-| **Handelsbrowser** | Ein eigenes Chrome- oder Edge-Fenster der App (Ordner `.market-browser`). Dort meldest du dich bei den Handelsseiten an und öffnest Angebote. |
+| **Handelsbrowser** | Ein eigenes Chrome- oder Edge-Fenster der App (Ordner `.market-browser`). Die App liest darüber angemeldete Seiten wie STN.Trading und scrap.tf. Angebote öffnen sich standardmäßig als Tab in deinem normalen Browser, nicht hier. |
 | **Unusual / Effekt** | Item mit Partikeleffekt. Der Effekt bestimmt den Preis, deshalb muss er feststehen. |
 | **Killstreak (Basis / Specialized / Professional)** | Waffen mit Killstreak-Set. Die Stufe gehört zur Variante. **Sheen** und **Killstreaker** sind Zusatzeffekte, die den Preis erhöhen können. |
 | **Festivized, Strange, Australium …** | Weitere Eigenschaften, die die Variante ändern. |
@@ -58,7 +58,7 @@ Oben in der App wählst du den Bereich.
 - **Alle Märkte im Überblick:** eine Zeile pro Markt mit Status, Anzahl Angebote, dem Grund, falls nichts gelesen wurde, und einem Link zum Item auf dem Markt.
 - **Preisquellen und Kurs:** die Originalwerte von PriceDB und der verwendete Key-Kurs.
 
-Die Buttons öffnen das Angebot im Handelsbrowser, mit dem Steam-Handelslink des Händlers, wenn er bekannt ist.
+Die Buttons öffnen das Angebot als neuen Tab in deinem aktuellen Browser, mit dem Steam-Handelslink des Händlers, wenn er bekannt ist.
 
 ### 2. Profit-Scanner: Kauf-und-Verkauf-Paare finden
 
@@ -94,8 +94,19 @@ Die Buttons öffnen das Angebot im Handelsbrowser, mit dem Steam-Handelslink des
 **So geht es:**
 1. **TF2-Inventar einlesen** (deine SteamID wird vorgeschlagen, oder Profillink / SteamID64 eingeben). Das Inventar muss öffentlich sein oder im Handelsbrowser bei Steam angemeldet. Mit dem **Steam-Web-API-Schlüssel** (Einstellungen) geht es über die offizielle Schnittstelle mit eigenem Limit.
 2. Blockiert Steam (Antwort „null“, Limit 429), hilft der Bereich **Steam blockiert? Inventar aus deinem Browser einfügen**: Link im eigenen Browser öffnen, Text kopieren, in die App einfügen. Dann sendet die App nichts an Steam.
-3. Die Schwellen einstellen: **Mindestens über Marktwert (%)**, **Mindestens Preisvorteil (Ref)** und **Referenz höchstens Tage alt**.
-4. **Alle handelbaren Varianten auf Verkaufschancen prüfen** klicken.
+3. **Alle meine Items** erscheinen standardmäßig als **Bildraster wie im TF2-Rucksack**: kleine Item-Bilder mit Rahmen in der Qualitätsfarbe, der Stückzahl unten rechts, nicht handelbare Items abgedunkelt mit dem Hinweis „nicht handelbar“. **Fährst du mit der Maus über ein Item**, erscheint eine Karte mit Name (in der Qualitätsfarbe), Typ, Anzahl, Status, geschätztem Marktwert, allen Beschreibungszeilen (Sheen, Killstreaker, Farbe, Spells und so weiter) und der SKU. **Klick** wählt ein Item aus oder ab, **Umschalt + Klick** wählt einen Bereich, **Doppelklick** öffnet den Preisvergleich für das Item. Über **Ansicht** wechselst du zur **Tabelle**: jede Variante mit Anzahl, Status (Handelbar, Nicht handelbar, Manuell prüfen, Nicht zugeordnet), geschätztem Marktwert pro Stück und insgesamt in Ref, Zusatzmerkmalen (Sheen, Killstreaker, Farbe) und SKU. Oben stehen der geschätzte Gesamtwert deines Inventars und die Zahl der nicht handelbaren Items. Mit **Item suchen** (Name, SKU, Merkmal), **Zeigen** (Alle, Handelbar, Nicht handelbar, Unusuals, Killstreak-Waffen, Manuell prüfen) und **Sortieren** (Inventar-Reihenfolge, Wert pro Stück, Gesamtwert, Name, Anzahl) grenzt du beide Ansichten ein. In der Tabelle sortiert zusätzlich ein Klick auf die Spaltenüberschrift.
+   - **Woher die Bilder kommen:** Der Browser lädt sie direkt von Valves Bild-Servern (`community.cloudflare.steamstatic.com`) anhand der Bildkennung aus der Steam-Beschreibung deiner Items; dabei werden keine Kontodaten gesendet. Fehlt die Kennung (z. B. bei manchen Importen), zeigt die App das Standardbild des Items aus Valves Item-Schema (`media.steampowered.com`), sonst den Namen. Items mit Farbe, Spell oder Effekt zeigen dann das Grundbild.
+4. **Items auswählen:** Im Bildraster per Klick, in der Tabelle in der Spalte **Auswählen** per Haken. **Alle angezeigten auswählen** hakt alles an, was der Filter zeigt, **Auswahl leeren** nimmt alle Haken weg. Die Auswahl bleibt beim Filtern erhalten. Darunter steht, wie viele Varianten und Stück ausgewählt sind und was sie ungefähr wert sind.
+5. **Stückzahl festlegen:** Unter **Ausgewählt** steht pro ausgewähltem Item eine Zeile mit Name, Anzahl im Inventar, einem **Zahlenfeld für die Stückzahl** (Standard 1, höchstens so viele, wie du hast) und dem Knopf **Max**, der alle vorhandenen Stück einträgt. Hast du z. B. 7 Kisten, wählst du 1 bis 7 oder klickst auf **Max** für alle 7. **Alle auf Max** und **Alle auf 1** setzen die Menge für alle ausgewählten Items auf einmal. Die Zeile darunter zeigt, wie viele Stück von wie vielen gewählt sind und was sie ungefähr wert sind.
+6. **Was du mit der Auswahl tun kannst:**
+   - **Auswahl auf Verkaufschancen prüfen (n):** sucht für jedes angehakte Item die Ankaufgebote **für die gewählte Stückzahl**. Nimmt der höchste Käufer weniger Stück ab, als du verkaufen willst, wird der Rest auf die nächsten Käufer verteilt (höchstes Gebot zuerst). Oben steht der **Erlös der gewählten Mengen**; Stücke ohne bestätigten Käufer fehlen dort und werden ausdrücklich genannt.
+   - **Ergebniskarten:** Jede Karte beginnt mit der gewählten Menge und hat ein eigenes Zahlenfeld mit **Max**. Sie zeigt den Erlös für die Menge, bei mehreren Käufern ein Ausklappfeld **So verteilst du n Stück auf k Käufer** (Käufer, Quelle, Stück, Preis, Summe, Links zu den weiteren Angeboten). **Verkaufsangebot prüfen und öffnen** prüft das höchste Gebot für die Stückzahl, die dieser Käufer abnimmt, erneut und öffnet es; die weiteren Käufer öffnest du über ihre Links und prüfst sie dort selbst.
+   - **Abarbeiten: ein Item nach dem anderen:** Nach der Verkaufsprüfung steht über den Ergebnissen eine Liste mit **allen geprüften Items** (Status, Stück, bestes Gebot, Erlös, Käufer; ein ▶ zeigt das aktuelle Item) und darunter die Karte des aktuellen Items. Mit **◀ Voriges**, **Nächstes ▶**, **Nächstes offenes Item** oder der Auswahlliste **Item** springst du zu jedem anderen Item, ohne neu auszuwählen. Wird ein Angebot geöffnet, steht das Item auf **◐ geöffnet**; **Als verkauft markieren und weiter** setzt es auf **✓ verkauft** und springt zum nächsten offenen Item, **Wieder auf offen setzen** nimmt die Markierung zurück. Der Fortschrittsbalken zeigt „n von m als verkauft markiert“. Die Markierungen sind nur eine Merkhilfe für diese Sitzung; verkauft wird auf der Originalseite. Ein neuer Scan beginnt eine neue Liste.
+   - **Preise vergleichen (kaufen und verkaufen):** pro ausgewähltem Item ein Knopf in der Mengenzeile. Er öffnet den Bereich Preisvergleich für genau dieses Item, **mit der gewählten Stückzahl** in „Anzahl“ und einem Knopf **Max (n)** für alles, was du hast. Oben im Preisvergleich steht eine Leiste **Aus deiner Auswahl: Item 2 von 7** mit **◀ Voriges Item**, **Nächstes Item ▶** (springt mit der jeweils gewählten Menge zum nächsten ausgewählten Item, am Ende wieder zum ersten) und **← Zurück zum Inventar**. Deine Auswahl, die Mengen, die Filter und die Ergebnisse bleiben dabei erhalten. Der Knopf steht auch auf jeder Ergebniskarte, und ein Doppelklick auf ein Item im Bildraster öffnet denselben Vergleich. Nach einer neuen Suche im Preisvergleich ist die Leiste weg.
+   - **Alle handelbaren Varianten auf Verkaufschancen prüfen:** wie bisher für alles.
+7. Optional die Schwellen unter **Wann ist ein Angebot besonders gut?** einstellen: **Mindestens über Marktwert (%)**, **Mindestens Preisvorteil (Ref)** und **Referenz höchstens Tage alt**.
+
+Nicht handelbare Items stehen jetzt auch in der Liste (damit du dein ganzes Inventar siehst), lassen sich aber nicht auf Verkaufschancen prüfen. Items mit Farbe, Spell oder Strange-Parts und nicht zugeordnete Items kannst du auswählen und vergleichen, nur die automatische Verkaufsprüfung überspringt sie.
 
 **Was du siehst:** Zuerst die Liste **Beste Deals**: nur Gebote, die über dem geschätzten Marktwert liegen, sortierbar nach Gesamtvorteil, Vorteil pro Stück oder Prozent, mit Quelle, Käufer und Stand. Die besten haben eine Karte mit Verkaufsbutton, der das Gebot vorher erneut prüft. Die Tabelle **Inventar und genaue Varianten** zeigt jedes Item mit Anzahl, SKU, Status und Zusatzmerkmalen.
 
@@ -123,9 +134,16 @@ Rechts oben unter **Einstellungen**:
 |---|---|
 | **backpack.tf-Token** | Nimmt backpack.tf als Quelle dazu. Ohne Token wird diese Seite nicht gelesen. Der Token wird nur auf diesem PC gemerkt. |
 | **Ton, wenn ein Scan fertig ist** / **Ton testen** | Schaltet den Fertig-Ton ein oder aus und spielt ihn zur Probe. |
+| **backpack.tf-Tempo** | Standard (höchstens eine Abfrage alle 10 Sekunden) oder Premium (alle 1,5 Sekunden). Hat dein backpack.tf-Konto Premium, wähle Premium. |
+| **backpack.tf in Scans** | „Nur wenn ein anderer Markt etwas hat“ (Standard), „Immer (langsam)“ oder „Nie“. Einzelabfragen (Preisvergleich, Robo-Teile) fragen backpack.tf immer. |
+| **STN.Trading-API-Schlüssel** | Liest STN.Trading über die offizielle API statt über die Webseite (zuverlässiger, ohne Bot-Schutz). Die API kostet Credits. Schlüssel von stntrading.eu/dev/apikey. |
+| **STN-API verwenden** | „Nur bei Einzelabfragen“ (Standard, spart Credits), „Immer, auch in Scans“ oder „Nie“. Unter 20 Credits Guthaben bleibt die API automatisch aus. |
+| **Crate.tf-API-Schlüssel** | Liest den ganzen Crate.tf-Katalog über die offizielle API, mit wenigen Abfragen für beliebig viele Items. |
+| **API-Schlüssel testen** | Prüft die eingetragenen Schlüssel und zeigt das STN-Guthaben. |
 | **Steam-Web-API-Schlüssel** | Liest dein Inventar über die offizielle Steam-Schnittstelle, wenn die Steam-Webseite deine IP begrenzt. |
 | **Vollständigen Bildkatalog laden** | Lädt fehlende Itembilder, damit die Screenshot-Erkennung besser arbeitet. |
 | **Diesen Schlüssel entfernen** / **Gespeicherte Schlüssel löschen** | Entfernt einen bzw. beide gemerkten Schlüssel von diesem PC. |
+| **Angebote öffnen in** | „Neuer Tab in diesem Browser“ (Standard) oder „Handelsbrowser (eigenes Fenster)“. |
 | **Handelsbrowser schließen** | Schließt das Browserfenster der App. |
 
 ## Märkte, Handelsbrowser und Anmeldung
@@ -136,7 +154,7 @@ Der Bereich **Marktplätze & Anmeldungen** am Seitenende listet alle Märkte, mi
 |---|---|
 | **PriceDB** | Richtpreise und der Key-Kurs. Kein Handelsmarkt. |
 | **everyday.tf** | Wird automatisch gelesen (Verkaufs- und Kaufangebote mit Bestand). |
-| **STN.Trading**, **Crate.tf** | Werden automatisch gelesen, führen aber nicht jedes Item (z. B. kaum Killstreak-Waffen); das steht dann als „Nicht gelistet“. |
+| **STN.Trading**, **Crate.tf** | Mit API-Schlüssel über die offizielle API, sonst über die Webseite. Beide führen nicht jedes Item (z. B. kaum Killstreak-Waffen); das steht dann als „Nicht gelistet“. In der Übersicht steht, ob über die API oder die Seite gelesen wurde. |
 | **scrap.tf** | Öffentliche Preisliste für einfache Items. Stranges, Unusuals und Killstreaks erst nach Steam-Anmeldung im Handelsbrowser. |
 | **backpack.tf** | Nur mit Token. |
 | **Quicksell, Marketplace.tf, Mannco** | Nur Links: Echtgeld-Märkte, die sich nicht in Keys und Ref vergleichen lassen. |
@@ -193,6 +211,24 @@ Die Kauf- und Verkaufsbuttons prüfen beide Originalangebote vor dem Öffnen ern
 - **Inventar:** Sheen und Killstreaker einer Killstreak-Waffe (bei Kit Fabricators in Klammern, z. B. „(Sheen: Team Shine)“) blockieren die Preisprüfung nicht mehr; die Stufe steckt in der Variante (kt-1/2/3) und muss zur gefundenen Variante passen. In der Tabelle steht der Hinweis, dass ein besonderer Sheen oder Killstreaker den Preis erhöhen kann (die Ankaufpreise der Bots gelten für die Variante, nicht für den Sheen). **Farbe, Spell und Strange-Parts** verlangen weiter die manuelle Prüfung.
 - **Scanner:** Neue Kategorien **Killstreak-Waffen**, **Professional Killstreak**, **Specialized Killstreak** und **Killstreak (Basis)**. Kits und Fabricators zählen nicht als Waffe.
 - **Quellen:** Crate.tf und STN.Trading führen viele Killstreak-Waffen nicht; das steht dann als **Nicht gelistet** in der Quellenübersicht, nicht als „0 Angebote“. Liefert everyday.tf eine leere Seite, wird das als Fehler gemeldet und nicht als „keine Angebote“. Für Killstreak-Waffen sind backpack.tf (Token unter Einstellungen) und der Handelsbrowser die wichtigsten Quellen.
+
+## Offizielle Schnittstellen (API)
+
+Wo ein Markt eine öffentliche, dokumentierte API hat, nutzt die App sie, sobald du einen Schlüssel eingetragen hast. Ohne Schlüssel läuft alles wie bisher über die Webseiten; schlägt eine API fehl, liest die App die Seite und nennt den Grund.
+
+| Markt | API | Wie die App sie nutzt |
+|---|---|---|
+| **STN.Trading** | `api.stntrading.eu`, Schlüssel per Query-Parameter, kostet Credits | `GetItemDetails` liefert Preise und Bestand eines Items. Der Bestand (`level`, `limit`) wird zu „im Lager“ (du kaufst) und „Platz zum Ankaufen“ (du verkaufst). `GetCredit` für das Guthaben. |
+| **Crate.tf** | `api.crate.tf`, Schlüssel im Header `X-API-Key` | `/v1/items` liefert den ganzen Katalog (250 pro Seite) mit Preisen und Mengen. Er wird eine Minute lang gemerkt: ein Scan über tausende Items kostet keine weitere Abfrage, und was nicht im Katalog steht, ist sicher „Nicht gelistet“. |
+| **backpack.tf** | Token, `api/classifieds/listings/snapshot` (v1) | Liefert die Angebote und Gesuche aller Händler. Das ist die einzige Quelle für Listen von Einzelhändlern. Die Schnittstelle ist laut backpack.tf veraltet und streng begrenzt (Berichte: etwa 6 Abfragen pro Minute, Premium etwa 60; bei 429 steht ein `Retry-After` in der Antwort). Die App fragt deshalb höchstens alle 10 Sekunden (Premium: 1,5), merkt sich eine Antwort 5 Minuten und wartet nach einem Limit die genannte Zeit. Ein Angebot zählt als ein Stück, außer die Antwort nennt eine Menge; so fließen backpack.tf-Gebote auch in Scans und in den Robo-Teile-Erlös ein. Welche Schreibweise des Parameters `sku` (Itemname oder SKU) funktioniert, merkt sich die App nach der ersten Antwort mit Einträgen und fragt danach nur noch so. |
+| **PriceDB** | öffentlich, ohne Schlüssel | Richtpreise und Key-Kurs. |
+| **everyday.tf** | `everyday.tf/api-docs` | Nicht genutzt: Die API ist für Bots und eigene Listings gedacht. Marktdaten gibt es nur als Live-Ereignisstrom ohne Momentaufnahme und mit eigener Item-Schreibweise. |
+| **Mannco, Marketplace.tf** | Konto nötig, Echtgeld | Nicht genutzt (Echtgeld wird nicht mit Keys und Ref verglichen). |
+| **scrap.tf** | keine öffentliche API gefunden | Nur die öffentliche Preisliste und der Handelsbrowser. |
+
+- **Credits sparen:** Jede STN-Abfrage kostet Credits. Der Standard nutzt die STN-API nur bei Einzelabfragen (Preisvergleich, Robo-Teile), nicht in Scans. Scans über Profit-Scanner und Inventar lesen STN weiter über die Seite, außer du wählst „Immer“.
+- **Fehler:** STN meldet Fehler als HTTP 200 mit `success: 0` (gemessen: „Invalid API Key“). Ein abgelehnter Schlüssel wird bis zur Änderung nicht mehr benutzt; fehlende Credits ebenso.
+- **Sicherheit:** Die Schlüssel liegen verschlüsselt wie die anderen (siehe „Schlüssel merken“). Die App ruft keine Handels- oder Transaktions-Endpunkte auf.
 
 ## Alle Märkte im Überblick
 
@@ -261,7 +297,8 @@ python -m streamlit run app.py --server.address 127.0.0.1
 
 - **PriceDB** liefert Referenzpreise und den Key-Kurs. **everyday.tf**, **STN.Trading**, **scrap.tf** und **Crate.tf** werden automatisch auf passende Angebote geprüft, sofern öffentliche oder unterstützte angemeldete Ansichten verfügbar sind. Der Vergleich nutzt Keys und Refined Metal.
 - **backpack.tf** kann über einen optionalen Token unter **Einstellungen** oder die Umgebungsvariable `BACKPACK_TF_TOKEN` einbezogen werden. **Quicksell.store**, **Marketplace.tf** und **Mannco.store** sind manuelle Links. Der Status jeder Quelle steht unter **Marktplätze & Anmeldungen**.
-- Die Angebotsschaltflächen öffnen den lokalen Handelsbrowser (Chrome oder Edge unter Windows) mit dem verfügbaren Steam-Handelslink oder der Marktplatzseite. Prüfe Items und Endsumme dort. Du bestätigst jeden Tausch selbst. Der Handelsbrowser speichert seine eigenen Sitzungen lokal in `.market-browser`. Schließen beendet die Fenster. Abmelden erfolgt auf der jeweiligen Originalseite.
+- Die Angebotsschaltflächen öffnen standardmäßig **einen neuen Tab in dem Browser, in dem du die App gerade benutzt**, mit dem verfügbaren Steam-Handelslink oder der Marktplatzseite. Es startet kein zweites Chrome-Fenster. Prüfe Items und Endsumme dort. Du bestätigst jeden Tausch selbst. Unter **Einstellungen → Angebote öffnen in** kannst du auf das frühere Verhalten (eigenes Handelsbrowser-Fenster, Chrome oder Edge unter Windows) umstellen. Der Handelsbrowser speichert seine eigenen Sitzungen lokal in `.market-browser`, Schließen beendet das Fenster, Abmelden erfolgt auf der jeweiligen Originalseite.
+- **So wird der Tab geöffnet:** Die App führt im Browser einen kleinen Befehl aus, der den Tab öffnet. Browser erlauben das nur kurz nach deinem Klick (etwa 5 Sekunden). Bei Knöpfen, die vorher Preise neu prüfen (Profit-Scanner, Inventar), kann es länger dauern; dann blockiert dein Browser den Tab, und der Link **Hat sich kein Tab geöffnet? Hier klicken** unter der Meldung öffnet ihn sicher. Geöffnet werden nur die Seiten der bekannten Märkte, Steam-Handelslinks und die Steam-Inventarseite, keine anderen Adressen.
 - Nach einer Anmeldung **Anmeldungen prüfen und Angebote neu laden** wählen. Ansonsten bleiben Abfragen bis zu 45 Sekunden zwischengespeichert. **Preise aktualisieren** stößt einen neuen Abruf an.
 - Der Icon-Cache wird lokal bei Bedarf geladen und ist im GitHub-Paket nicht enthalten. Unter **Einstellungen → Vollständigen Bildkatalog laden** kannst du fehlende Bilder ergänzen. Unlesbare Namen, verdeckte Effekte und unbekannte Varianten erfordern eine manuelle Auswahl.
 
@@ -275,3 +312,7 @@ Nur das mit `python tools/prepare_release.py --output C:/Temp/tf2-github-ready.z
 Deutsche Itemnamen werden im veröffentlichten Paket aus einer lokal installierten TF2-Version gelesen. Bei abweichendem Speicherort `TF2_GAME_DIR` auf den Ordner `Team Fortress 2` setzen. Ohne Installation funktionieren englische Namen; für Effekte wird die öffentliche PriceDB-Liste verwendet. Der umfangreiche alte Valve-Übersetzungskatalog bleibt ausschließlich lokal.
 
 Für den eigenen Projektcode wurde noch keine Open-Source-Lizenz gewählt. Vor einer Freigabe zur Weiterverwendung eine passende Lizenz ergänzen; Rechte an Valve-Ressourcen bleiben gesondert.
+
+## backpack.tf-Links
+
+Angebote von backpack.tf öffnen die **Seite des Items** auf backpack.tf in der Form `https://backpack.tf/stats/<Qualität>/<Name>/<Tradable>/<Craftable>/<Serie oder Effekt>`, zum Beispiel für eine Kiste `…/stats/Unique/Mann%20Co.%20Supply%20Crate/Tradable/Craftable/101`. Die Seite listet alle Angebote und Gebote; suche dort den genannten Händler. Hat der Händler einen gültigen Steam-Handelslink hinterlegt, öffnet die App stattdessen diesen. Reicht die Information für eine Item-Seite nicht, wird nur die Suche `…/classifieds?item=<Name>` geöffnet. Der frühere Link `…/classifieds?sku=…` ist entfernt: backpack.tf kennt diesen Parameter nicht und antwortete mit einem Fehler 500. Nicht geprüft: das Aufrufen der Seiten selbst (backpack.tf schützt sie mit einer Browser-Prüfung, die die Test-Umgebung nicht passiert); die Adressform stammt aus dem bekannten Aufbau der Seite.

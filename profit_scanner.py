@@ -182,7 +182,7 @@ def scan_items(items,settings,key_bid,key_ask,token="",browser=None,progress=Non
         # Every source is limiting us: stop instead of sending requests that cannot succeed.
         if throttle.all_paused():
             raise ScanPaused("Alle Marktplätze haben Anfragen begrenzt; der Scan pausiert.")
-        offers,errors,reports=collect_listings(item["name"],item["sku"],token,browser)
+        offers,errors,reports=collect_listings(item["name"],item["sku"],token,browser,bulk=True)
         chances=find_opportunities(item,offers,key_bid,key_ask,settings)
         return item,chances[:1],errors,reports
     with ThreadPoolExecutor(max_workers=2) as pool:

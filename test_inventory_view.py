@@ -97,7 +97,8 @@ class InventoryViewTests(unittest.TestCase):
         self.assertEqual(next(m.value for m in app.metric if m.label=='Eindeutige Varianten'),'2')
         next(b for b in app.button if b.label=='Alle handelbaren Varianten auf Verkaufschancen prüfen').click().run()
         self.assertFalse(app.exception)
-        self.assertEqual(len([b for b in app.button if b.label=='Verkaufsangebot prüfen und öffnen']),2)
+        # one card per variant, plus the card of the item the "Abarbeiten" list is on
+        self.assertEqual(len([b for b in app.button if b.label=='Verkaufsangebot prüfen und öffnen']),3)
 
 
 if __name__=='__main__':unittest.main()
