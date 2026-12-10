@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import zipfile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 PATTERNS = {
@@ -23,6 +24,11 @@ PATTERNS = {
 }
 BLOCKED_PARTS = {".git", ".market-browser", ".cache", ".claude", ".codex", "__pycache__", "outputs"}
 SECRET_NAMES = {"keys.dat", "secrets.toml", "cookies.json", "storage_state.json"}
+README_SCREENSHOTS = {
+    "docs/screenshots/inventar.png",
+    "docs/screenshots/preisvergleich.png",
+    "docs/screenshots/robo-teile.png",
+}
 
 
 def manifest_paths(root):
@@ -60,18 +66,45 @@ def known_secrets(root):
     return [v for v in values if isinstance(v, str) and len(v) >= 8]
 
 
+def metadata_free_png(data):
+    """Accept the RGB PNG layout used by the README captures, with no ancillary chunks."""
+    signature = b"\x89PNG\r\n\x1a\n"
+    if not data.startswith(signature):
+        return False
+    offset = len(signature)
+    chunks = []
+    while offset + 12 <= len(data):
+        size = int.from_bytes(data[offset:offset + 4], "big")
+        kind = data[offset + 4:offset + 8]
+        end = offset + size + 12
+        if kind not in (b"IHDR", b"IDAT", b"IEND") or end > len(data):
+            return False
+        if zlib.crc32(data[offset + 4:end - 4]) != int.from_bytes(data[end - 4:end], "big"):
+            return False
+        if (kind == b"IHDR" and size != 13) or (kind == b"IEND" and size != 0):
+            return False
+        chunks.append(kind)
+        offset = end
+    return (offset == len(data) and len(chunks) >= 3 and chunks[0] == b"IHDR"
+            and chunks[-1] == b"IEND" and all(kind == b"IDAT" for kind in chunks[1:-1]))
+
+
 def scan(files, secrets=()):
     findings = []
     for name, file in files:
         raw = file.read_bytes()
+        for secret in secrets:
+            if secret.encode("utf-8") in raw:
+                findings.append((name, 0, "locally-stored-secret"))
+        if name in README_SCREENSHOTS:
+            if not metadata_free_png(raw):
+                findings.append((name, 0, "invalid-screenshot-or-png-metadata"))
+            continue
         try:
             text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             findings.append((name, 0, "non-text-file"))
             continue
-        for secret in secrets:
-            if secret.encode("utf-8") in raw:
-                findings.append((name, 0, "locally-stored-secret"))
         for line_no, line in enumerate(text.splitlines(), 1):
             for kind, pattern in PATTERNS.items():
                 if pattern.search(line):
@@ -105,7 +138,7 @@ def tracked_extras(root, allowed):
 def checksum_text(contents, *, normalize_newlines=False):
     lines = []
     for name, data in contents.items():
-        if normalize_newlines:
+        if normalize_newlines and name not in README_SCREENSHOTS:
             data = data.replace(b"\r\n", b"\n")
         lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
     return "".join(lines)

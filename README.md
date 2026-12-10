@@ -6,6 +6,12 @@ Eine lokale App für Team Fortress 2, die dir zeigt, **wo du ein Item am günsti
 
 Start: `Starten.cmd` doppelklicken (siehe „Start unter Windows“ weiter unten). Die App öffnet sich im Browser.
 
+## Einblick in die App
+
+Die Screenshots zeigen die App mit Beispieldaten. Weitere Ansichten findest du unter [Mein Inventar](#3-mein-inventar-verkaufschancen-für-deine-items) und [Robo-Teile verkaufen](#4-robo-teile-verkaufen-alle-robot-parts-auf-einmal).
+
+![Preisvergleich für ein Tour of Duty Ticket mit Marktwert, günstigstem Kaufpreis und höchstem Ankaufgebot](docs/screenshots/preisvergleich.png)
+
 ## Inhalt
 
 1. [Begriffe kurz erklärt](#begriffe-kurz-erklärt)
@@ -89,6 +95,8 @@ Die Buttons öffnen das Angebot als neuen Tab in deinem aktuellen Browser, mit d
 
 ### 3. Mein Inventar: Verkaufschancen für deine Items
 
+![Tabellenansicht eines Beispielinventars mit Stückzahlen, Handelbarkeit und geschätzten Marktwerten](docs/screenshots/inventar.png)
+
 **Wofür:** Du willst wissen, welche deiner Items du gerade besonders gut verkaufen kannst.
 
 **So geht es:**
@@ -113,6 +121,8 @@ Nicht handelbare Items stehen jetzt auch in der Liste (damit du dein ganzes Inve
 **Regeln:** Nicht handelbare Items werden ausgeschlossen. Gleiche Varianten werden zusammengefasst. Items mit Farbe, Spell oder Strange-Parts verlangen eine manuelle Prüfung, weil der Basispreis nicht stimmt. Sheen und Killstreaker einer Killstreak-Waffe blockieren die Prüfung nicht, der Hinweis steht in der Tabelle.
 
 ### 4. Robo-Teile verkaufen: alle Robot Parts auf einmal
+
+![Beispiel für einen Robo-Teile-Scan mit Gesamterlös, Stückzahlen und den besten Geboten pro Teil](docs/screenshots/robo-teile.png)
 
 **Wofür:** Du hast Robo-Teile (Robot Parts) und willst wissen, wo du jedes Teil am teuersten loswirst und was alles zusammen bringt.
 
