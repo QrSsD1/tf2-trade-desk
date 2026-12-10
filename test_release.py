@@ -5,11 +5,26 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from PIL import Image, PngImagePlugin
+
 from tools.prepare_release import main, manifest_paths, scan
 from local_game_data import load_translations
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_only_approved_screenshots_without_metadata_pass_the_release_scan(self):
+        name = "docs/screenshots/inventar.png"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "preview.png"
+            with Image.new("RGB", (4, 4)) as image:
+                image.save(path)
+                self.assertEqual(scan([(name, path)]), [])
+                self.assertEqual(scan([("other.png", path)]), [("other.png", 0, "non-text-file")])
+                metadata = PngImagePlugin.PngInfo()
+                metadata.add_text("Comment", "sample metadata")
+                image.save(path, pnginfo=metadata)
+            self.assertEqual(scan([(name, path)]), [(name, 0, "invalid-screenshot-or-png-metadata")])
+
     def test_check_detects_stale_checksums_but_accepts_checkout_line_endings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

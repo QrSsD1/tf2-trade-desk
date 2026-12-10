@@ -22,7 +22,9 @@ python -m unittest -q
 
 `--check` prüft die freigegebenen Quelldateien, die gespeicherten Prüfsummen und, falls Git vorhanden ist, die Dateien im Git-Index. Nach einer Quelltextänderung `python tools/prepare_release.py --refresh-checksums` ausführen und die aktualisierte `SHA256SUMS` mit einchecken. Im ZIP beziehen sich die Prüfsummen auf die dort enthaltenen Dateibytes. Neue Quelldateien erst nach Prüfung der Dateiliste hinzufügen. Vor jedem Push zusätzlich `git diff --cached --stat` und den vollständigen vorgemerkten Diff prüfen. `.gitignore` schützt keine bereits getrackten Dateien. Die automatischen Prüfungen ergänzen die manuelle Kontrolle und erkennen nicht jeden möglichen Schlüssel oder personenbezogenen Inhalt.
 
-Nicht veröffentlichen: `.market-browser/`, `.env*`, `keys.dat`, `.streamlit/secrets.toml`, lokale Agent-Konfiguration, Inventarexporte, Logs, Screenshots, Cache, virtuelle Umgebungen oder Kopien dieser Daten. Das ZIP enthält eine Dateiliste mit SHA-256-Prüfsummen.
+Nicht veröffentlichen: `.market-browser/`, `.env*`, `keys.dat`, `.streamlit/secrets.toml`, lokale Agent-Konfiguration, reale Inventarexporte, Logs, private Screenshots, Cache, virtuelle Umgebungen oder Kopien dieser Daten. Das ZIP enthält eine Dateiliste mit SHA-256-Prüfsummen.
+
+Die drei freigegebenen README-Bilder zeigen Beispieldaten und dürfen keine PNG-Metadaten enthalten. Vor einer Aktualisierung auch den sichtbaren Bildinhalt auf private Daten prüfen.
 
 ## Falls später ein Geheimnis veröffentlicht wird
 
