@@ -8,7 +8,8 @@ from streamlit.testing.v1 import AppTest
 
 from localization import compose_search, infer_killstreak, killstreak_tier, parse_search
 from market import Listing, MarketError, collect_listings, search_variants
-from marketplaces import NotListed, crate_listings, parse_stn
+from market_apis import ApiUnavailable
+from marketplaces import ManualSearch, NotListed, crate_listings, parse_stn
 from profit_scanner import CATEGORIES, candidate_items, in_category, weapon_tier
 from scan_job import full_pool
 from steam_inventory import parse_inventory
@@ -203,19 +204,13 @@ class SourceHonestyTests(unittest.TestCase):
         with self.assertRaises(NotListed):
             parse_stn(html, "Professional Killstreak Rocket Launcher", "205;6;kt-3", "https://stntrading.eu/x")
 
-    @patch("marketplaces.market_html")
-    def test_crate_404_is_not_listed_other_errors_stay_errors(self, page):
-        err = MarketError("crate.tf: Quelle nicht erreichbar")
-        err.status = 404
-        page.side_effect = err
+    @patch("market_apis.crate_api_listings", return_value=None)
+    def test_crate_distinguishes_catalog_misses_from_api_errors(self, api):
         with self.assertRaises(NotListed):
-            crate_listings("Professional Killstreak Rocket Launcher", "205;6;kt-3")
-        err500 = MarketError("down")
-        err500.status = 500
-        page.side_effect = err500
-        with self.assertRaises(MarketError) as caught:
-            crate_listings("Professional Killstreak Rocket Launcher", "205;6;kt-3")
-        self.assertNotIsInstance(caught.exception, NotListed)
+            crate_listings("205;6;kt-3")
+        api.side_effect = ApiUnavailable("Fehler 500")
+        with self.assertRaisesRegex(ManualSearch, "Fehler 500"):
+            crate_listings("205;6;kt-3")
 
     @patch("marketplaces.crate_listings", side_effect=NotListed("nicht gelistet"))
     @patch("marketplaces.stn_listings", side_effect=NotListed("nicht gelistet"))

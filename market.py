@@ -493,7 +493,7 @@ def collect_listings(name, sku, token="", browser=None, bulk=False):
     jobs = [("everyday.tf", "https://everyday.tf/search-global?"+urlencode({"search":name}),lambda: everyday_listings(name,browser)),
             ("STN.Trading",stn_url(name,sku),lambda: stn_listings(name,sku,browser,bulk)),
             ("scrap.tf",scrap_url(sku),lambda: scrap_listings(name,sku,browser)),
-            ("Crate.tf",crate_url(sku),lambda: crate_listings(name,sku,browser,bulk))]
+            ("Crate.tf",crate_url(sku),lambda: crate_listings(sku))]
     backpack = ("backpack.tf", bp_url, lambda: backpack_listings(sku, token, name))
     # backpack.tf allows only a few requests a minute. In a scan it can be asked last, and only for items
     # where another market has something (setting), so the limit is spent where it can matter.

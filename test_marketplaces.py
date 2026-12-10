@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from market import Listing, MarketError, collect_listings
-from marketplaces import parse_stn, parse_scrap, parse_crate, ManualSearch
+from marketplaces import parse_stn, parse_scrap, ManualSearch
 
 
 class MarketplaceTests(unittest.TestCase):
@@ -25,15 +25,6 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual([(o.side,o.stock) for o in offers],[('sell',54),('buy',196)])
         with self.assertRaises(ManualSearch):
             parse_scrap(html,'Tour of Duty Ticket','725;6')
-
-    def test_crate_ignores_related_item_prices_and_zero_stock(self):
-        html='''<h1>Non-Craftable Tour of Duty Ticket</h1>
-        <p>Sell it for 32.77 ref We can buy 300 more Sell Buy it for 34.77 ref Stock: 0 Out of stock</p>
-        <p>More items Name Tag Buy 17.00 ref Sell 16.88 ref 100 in stock</p>'''
-        offers=parse_crate(html,'Non-Craftable Tour of Duty Ticket','725;6;uncraftable','url')
-        self.assertEqual(len(offers),1)
-        self.assertEqual(offers[0].side,'buy')
-        self.assertEqual(offers[0].price['metal'],32.77)
 
     @patch('marketplaces.crate_listings',side_effect=MarketError('unreachable'))
     @patch('marketplaces.scrap_listings',side_effect=ManualSearch('sign in'))

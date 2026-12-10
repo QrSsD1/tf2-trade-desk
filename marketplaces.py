@@ -157,48 +157,15 @@ def crate_url(sku):
     return "https://crate.tf/item/" + quote(sku.replace(";","-"),safe="-")
 
 
-def parse_crate(html,name,sku,url):
-    soup=BeautifulSoup(html,"html.parser")
-    if not any(h.get_text(" ",strip=True).casefold()==name.casefold() for h in soup.select("h1")):
-        return []
-    text=soup.get_text(" ",strip=True)
-    match=re.search(r"Sell it for\s+(.+?)\s+We can buy\s+(\d+)\s+more\s+Sell\s+Buy it for\s+(.+?)\s+Stock:\s*(\d+)",text,re.I)
-    if not match:
-        raise MarketError("Preis oder Bestand auf der Crate.tf-Itemseite nicht eindeutig")
-    offers=[]
-    for side,price,qty in [("buy",match[1],int(match[2])),("sell",match[3],int(match[4]))]:
-        if qty>0:
-            offers.append(Listing(side,parse_pure(price),"Crate.tf","Crate.tf",url,stock=qty,
-                                  details="Handel auf der Crate.tf-Itemseite; Steam-Anmeldung erforderlich."))
-    return offers
-
-
-def crate_listings(name,sku,browser=None,bulk=False):
+def crate_listings(sku):
     url=crate_url(sku)
-    skipped = ""
-    if market_apis.has_key("crate"):
-        try:
-            offers = market_apis.crate_api_listings(sku,url)
-            if offers is None:
-                raise NotListed("Crate.tf führt diese Variante nicht (nicht im Katalog der Crate.tf-API)")
-            return offers
-        except market_apis.ApiUnavailable as exc:
-            skipped = f"API nicht genutzt: {exc}; Seite gelesen"
-    result = crate_page_listings(name,sku,browser,url)
-    result = OfferList(result)
-    result.note = skipped
-    return result
-
-
-def crate_page_listings(name,sku,browser,url):
     try:
-        html=market_html("Crate.tf",url,browser)
-    except MarketError as exc:
-        if getattr(exc,"status",None)==404:
-            raise NotListed("Crate.tf führt diese Variante nicht (Seite nicht vorhanden); "
-                            "die Seite handelt vor allem Crates, Cases und Keys") from None
-        raise
-    return parse_crate(html,name,sku,url)
+        offers = market_apis.crate_api_listings(sku, url)
+    except market_apis.ApiUnavailable as exc:
+        raise ManualSearch(f"Crate.tf-API: {exc}. Angebot auf Crate.tf öffnen.") from None
+    if offers is None:
+        raise NotListed("Crate.tf führt diese Variante nicht (nicht im Katalog der Crate.tf-API)")
+    return offers
 
 
 def extra_market_links(name,sku):
